@@ -64,7 +64,9 @@ Full art definitions are in `BUDDIES` in team.html and wheel.html. Draw them wit
 
 - Background: purple with a slowly rotating 24-ray sunburst, a stepped dark vignette, and twinkling 4-point gold sparkles.
 - Big moments sit in a **marquee**: gold frame, ink outline, chasing bulbs.
-- Team identity: the team name goes on the ribbon (wheel) or in a white pill badge with the round logo (machine, bottom-left). Hide team chrome during full-screen animations.
+- Team identity: the team name goes on the ribbon (wheel) or in a white pill badge with the round logo, top center (machine). Sound sits bottom-left and the gear (moderator station) bottom-right over the pile. The wheel has a gold + ADD button top right. Hide all of this chrome during full-screen animations (`body.riding`).
+- Tabs inside a sheet (moderator station): folder-style tabs in GVCond on a 4px ink baseline; the selected tab is white, others sand. Filter buttons inside a tab are `.tabs .pill` (selected = ink with gold text).
+- Settings rows: label column (small muted caps) and a control column, separated by dashed lines. On/off choices use the `.switch` segmented toggle (green OPEN / pink CLOSED).
 - Mobile first-class: check 390px wide. Sheets go edge to edge (16px padding), two-column fields stack.
 - Respect `prefers-reduced-motion`: stop the sunburst, bobbing and sparkles.
 

@@ -92,11 +92,14 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .drawer .msg { margin-bottom: 4px; }
 .drawer .close { top: 18px; right: 18px; }
 .drawer .cta { width: 100%; }
-.drawer .just { display: block; margin: 10px auto 0; }
-.extras { flex: none; padding: 14px 26px calc(16px + env(safe-area-inset-bottom)); border-top: 4px solid var(--ink);
-  background: #F6DDB4; border-bottom-left-radius: 24px; }
-.extras .tip { margin: 0 0 12px; font: 700 14px/1.35 GVUI, sans-serif; color: var(--muted); }
-.extras .tip b { color: var(--ink); }
+.go-bar .conn { margin: 12px 2px 0; text-align: center; }
+/* sound + moderator, bottom left over the pile */
+.corner { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 3; display: flex; gap: 10px; align-items: center; }
+.corner .pill { box-shadow: 0 5px 0 var(--ink); }
+.corner .icon-btn svg { width: 26px; height: 26px; }
+body.riding .corner { display: none; }
+.corner.right { left: auto; right: 16px; }
+@media (max-width: 520px) { .corner { left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); } .corner.right { left: auto; right: 10px; } }
 .conn { margin: 0 0 10px; font: 700 12px/1.3 GVUI, sans-serif; letter-spacing: .06em; color: var(--muted); }
 .conn::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 7px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; vertical-align: -1px; }
 .conn.on::before { background: #4BD04B; }
@@ -104,7 +107,6 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .tool { display: inline-flex; align-items: center; gap: 8px; }
 .tool svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .tool[aria-pressed="false"] { background: #fff; color: var(--ink); }
-@media (max-height: 860px) { .extras .tip { display: none; } }
 @media (max-height: 780px) {
   .drawer form { padding-top: 18px; }
   .drawer .ribbon { display: none; }
@@ -116,15 +118,12 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
   .drawer .buddy b { font-size: 19px; }
   .drawer .vibe { min-height: 0; margin: 8px 2px 6px; font-size: 13px; }
   .drawer .field textarea { min-height: 72px; font-size: 18px; padding: 10px 14px 26px; }
-  .drawer .just { display: none; }
   .go-bar { padding-bottom: 14px; }
-  .extras { padding-top: 10px; padding-bottom: 12px; }
 }
 @media (max-width: 520px) {
   .drawer { border-left: 0; border-radius: 0; box-shadow: none; }
   .drawer form { padding: 20px 16px 0; }
   .go-bar { margin: 0 -16px; padding: 10px 16px 10px; }
-  .extras { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-radius: 0; }
 }
 
 /* ---------- overlays ---------- */
@@ -194,34 +193,46 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .sheet.wide { width: min(900px, 100%); }
 .sheet .sub { margin: -6px 0 16px; font: 600 15px/1.4 GVUI, sans-serif; color: var(--muted); }
 .pin-row { display: flex; gap: 10px; }
-.pin-row input, .mod-set select, .mod-set input {
+.pin-row input {
   border: 4px solid var(--ink); border-radius: 14px; padding: 10px 14px; font: 700 18px GVUI, sans-serif; background: #fff; color: var(--ink); min-width: 0;
 }
 .pin-row input { flex: 1; letter-spacing: .3em; }
-.mod-set { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 14px; font: 700 14px GVUI, sans-serif; }
-.mod-set label { display: flex; gap: 8px; align-items: center; }
-.mod-set select { font-size: 15px; padding: 8px 10px; }
-.mod-set input { width: 110px; font-size: 15px; padding: 8px 10px; letter-spacing: .2em; }
-.team-set { display: grid; grid-template-columns: auto 1fr auto; gap: 10px 12px; align-items: center; margin: 0 0 14px; padding: 12px 14px;
   background: #fff; border: 4px solid var(--ink); border-radius: 18px; font: 700 14px GVUI, sans-serif; }
-.team-set > span { font: 800 12px GVUI, sans-serif; letter-spacing: .12em; color: var(--muted); }
-.team-set input { width: 100%; min-width: 0; font: 600 15px GVUI, sans-serif; padding: 8px 10px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); }
-.team-set .pill { padding: 8px 14px 7px; font-size: 12px; box-shadow: 0 4px 0 var(--ink); white-space: nowrap; }
-.team-set .entries { grid-column: 2 / 4; justify-self: start; }
-.team-set .btns { display: flex; gap: 8px; }
-.team-set > .pill { justify-self: start; }
-.team-set .upload { position: relative; cursor: pointer; background: var(--pink); }
-.team-set .upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.team-set .upload:focus-within { outline: 4px solid var(--gold); outline-offset: 3px; }
-.entries[aria-pressed="true"] { background: #1E8A3A; }
-.entries[aria-pressed="false"] { background: var(--pink); }
-.team-set .help { grid-column: 1 / 4; margin: -2px 0 0; font: 600 13px/1.35 GVUI, sans-serif; color: var(--muted); }
-@media (max-width: 640px) { .team-set { grid-template-columns: 1fr auto; } .team-set > span { grid-column: 1 / 3; } .team-set .entries { grid-column: 1 / 3; } .team-set .help { grid-column: 1 / 3; } }
 .closed-note { margin: 0 0 12px; padding: 10px 14px; border: 4px solid var(--ink); border-radius: 16px; background: var(--pink); color: #fff;
   font: 800 15px/1.35 GVUI, sans-serif; box-shadow: 0 5px 0 var(--ink); }
+/* moderator station: Logout beside close, Thoughts / Settings tabs */
+.mod { padding-top: 22px; }
+.mod h2 { margin-right: 190px; }
+.mod .logout { position: absolute; top: 18px; right: 74px; background: var(--pink); }
+.mod-nav { display: flex; gap: 6px; margin: 4px 0 18px; border-bottom: 4px solid var(--ink); }
+.mod-nav button { margin-bottom: -4px; padding: 10px 20px 9px; background: #F6DDB4; border: 4px solid var(--ink); border-radius: 16px 16px 0 0;
+  font: 900 18px/1 GVCond, "Arial Narrow", sans-serif; letter-spacing: .08em; color: var(--muted); }
+.mod-nav button[aria-selected="true"] { background: #fff; color: var(--ink); border-bottom-color: #fff; }
+.set-row { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; align-items: center; padding: 14px 0; border-bottom: 3px dashed rgba(29,11,54,.18); }
+.set-row:last-child { border-bottom: 0; }
+.mod section { min-height: 300px; }
+.set-lbl { font: 800 13px GVUI, sans-serif; letter-spacing: .12em; color: var(--muted); }
+.set-ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.set-ctl input, .set-ctl select { flex: 1; min-width: 160px; font: 600 15px GVUI, sans-serif; padding: 9px 12px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); }
+.set-ctl .pill { padding: 9px 14px 8px; font-size: 12px; box-shadow: 0 4px 0 var(--ink); white-space: nowrap; }
+.set-row .help { grid-column: 2; margin: 0; font: 600 13px/1.35 GVUI, sans-serif; color: var(--muted); }
+.upload { position: relative; cursor: pointer; background: var(--pink); }
+.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.upload:focus-within { outline: 4px solid var(--gold); outline-offset: 3px; }
+.switch { display: inline-flex; padding: 4px; gap: 4px; background: #fff; border: 4px solid var(--ink); border-radius: 999px; box-shadow: 0 4px 0 var(--ink); }
+.switch .opt { padding: 7px 16px 6px; border-radius: 999px; font: 800 13px/1 GVUI, sans-serif; letter-spacing: .12em; color: var(--muted); }
+.switch[aria-checked="true"] .on { background: #1E8A3A; color: #fff; }
+.switch[aria-checked="false"] .off { background: var(--pink); color: #fff; }
+@media (max-width: 640px) {
+  .mod h2 { margin: 52px 0 12px; font-size: 26px; }
+  .mod .logout { top: 18px; right: 70px; padding: 9px 14px 8px; font-size: 12px; }
+  .set-ctl input, .set-ctl select { min-width: 0; width: 100%; }
+  .set-row { grid-template-columns: 1fr; }
+  .set-row .help { grid-column: 1; }
+}
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .tabs .pill { background: #fff; color: var(--ink); }
-.tabs .pill[aria-selected="true"] { background: var(--ink); color: var(--gold); }
+.tabs .pill[aria-pressed="true"] { background: var(--ink); color: var(--gold); }
 .row { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: start; padding: 12px; margin-bottom: 10px;
   border: 3px solid var(--ink); border-radius: 16px; background: #fff; }
 .row .dot { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--ink); grid-row: span 2; }
@@ -237,7 +248,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 
 /* ---------- team badge (logo + name), from gv-team.js ---------- */
 body.riding .team-badge { display: none; }
-.team-badge { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 3; pointer-events: none;
+.team-badge { position: fixed; left: 0; right: 0; margin: 0 auto; width: max-content; top: calc(10px + env(safe-area-inset-top)); z-index: 3; pointer-events: none;
   display: flex; align-items: center; gap: 10px; max-width: min(360px, calc(100vw - 32px)); padding: 6px 16px 6px 6px;
   background: #fff; border: 4px solid var(--ink); border-radius: 999px; box-shadow: 0 6px 0 var(--ink); animation: pop .4s cubic-bezier(.2,1.4,.4,1); }
 .team-badge .logo { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ink); background: #fff;
@@ -245,7 +256,7 @@ body.riding .team-badge { display: none; }
 .team-badge .logo img { width: 82%; height: 82%; object-fit: contain; }
 .team-badge b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: 900 21px/1 GVCond, "Arial Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
-@media (max-width: 520px) { .team-badge { left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); } .team-badge .logo { width: 38px; height: 38px; } .team-badge b { font-size: 18px; } }
+@media (max-width: 520px) { .team-badge { top: calc(8px + env(safe-area-inset-top)); max-width: calc(100vw - 150px); } .team-badge .logo { width: 38px; height: 38px; } .team-badge b { font-size: 18px; } }
 </style>
 <script src="/gv-team.js"></script>
 </head>
@@ -270,18 +281,20 @@ body.riding .team-badge { display: none; }
     <p class="msg" id="msg" role="status"></p>
     <div class="go-bar">
       <button type="submit" class="cta" id="go">DISPENSE!</button>
-      <button type="button" class="link just" id="just-pile">Just show me the pile</button>
+      <p class="conn" id="conn"></p>
     </div>
   </form>
-  <div class="extras">
-    <p class="tip"><b>In the pile:</b> sweep through the gumballs to stir them up. Tap one to read its good thought.</p>
-    <p class="conn" id="conn"></p>
-    <div class="extra-row">
-      <button class="pill tool" id="snd" type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path id="snd-wave" d="M16 9c1.3 1.6 1.3 4.4 0 6M18.5 6.5c2.8 3 2.8 8 0 11"/></svg><span id="snd-label">SOUND ON</span></button>
-      <button class="pill tool" id="lock" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>MODERATOR</button>
-    </div>
-  </div>
 </aside>
+
+<!-- bottom-left: sound -->
+<div class="corner" id="corner">
+  <button class="pill tool" id="snd" type="button" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path id="snd-wave" d="M16 9c1.3 1.6 1.3 4.4 0 6M18.5 6.5c2.8 3 2.8 8 0 11"/></svg><span id="snd-label">SOUND ON</span></button>
+</div>
+
+<!-- bottom-right: moderator station -->
+<div class="corner right">
+  <button class="icon-btn" id="lock" type="button" aria-label="Moderator station" title="Moderator station"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M21.2 12h-2.6M5.4 12H2.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8M18.5 18.5l-1.8-1.8M7.3 7.3L5.5 5.5"/><circle cx="12" cy="12" r="6.4"/></svg></button>
+</div>
 
 <div id="ridehud" hidden><button class="pill" id="skip" type="button">SKIP ▸▸</button></div>
 
@@ -296,36 +309,55 @@ body.riding .team-badge { display: none; }
 </div>
 
 <div class="overlay" id="admin" role="dialog" aria-modal="true" aria-labelledby="admin-title" hidden>
-  <div class="sheet wide">
+  <div class="sheet wide mod">
+    <button class="pill logout" id="lock-out" type="button">LOGOUT</button>
     <button type="button" class="close" data-close="admin" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 class="show" id="admin-title">Moderator station</h2>
-    <p class="sub">Approved thoughts can be read in the pile and come up on the wheel. Hidden ones leave the pile.</p>
-    <div class="mod-set">
-      <label>New thoughts
-        <select id="policy">
+    <div class="mod-nav" role="tablist" aria-label="Moderator station">
+      <button type="button" role="tab" id="mtab-thoughts" data-mtab="thoughts" aria-controls="mod-thoughts" aria-selected="true">THOUGHTS</button>
+      <button type="button" role="tab" id="mtab-settings" data-mtab="settings" aria-controls="mod-settings" aria-selected="false" tabindex="-1">SETTINGS</button>
+    </div>
+
+    <section id="mod-thoughts" role="tabpanel" aria-labelledby="mtab-thoughts">
+      <p class="sub">Approved thoughts can be read in the pile and come up on the wheel. Hidden ones leave the pile.</p>
+      <div class="tabs" role="group" aria-label="Show">
+        <button class="pill" type="button" data-tab="pending" aria-pressed="true">WAITING</button>
+        <button class="pill" type="button" data-tab="approved" aria-pressed="false">LIVE</button>
+        <button class="pill" type="button" data-tab="rejected" aria-pressed="false">HIDDEN</button>
+      </div>
+      <div id="mod-list"></div>
+    </section>
+
+    <section id="mod-settings" role="tabpanel" aria-labelledby="mtab-settings" hidden>
+      <div id="team-set" hidden>
+        <div class="set-row">
+          <label class="set-lbl" for="team-name">NAME</label>
+          <div class="set-ctl"><input id="team-name" maxlength="60" autocomplete="off"><button class="pill" id="save-name" type="button">SAVE</button></div>
+        </div>
+        <div class="set-row">
+          <label class="set-lbl" for="team-logo">LOGO</label>
+          <div class="set-ctl"><input id="team-logo" type="url" maxlength="500" placeholder="paste a link (blank for none)"><button class="pill" id="save-logo" type="button">SAVE</button><label class="pill upload">UPLOAD<input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label></div>
+          <p class="help">Upload a PNG, JPG, WebP or SVG up to 2 MB, or paste a link to one.</p>
+        </div>
+        <div class="set-row">
+          <span class="set-lbl" id="entries-lbl">THOUGHT ENTRIES</span>
+          <div class="set-ctl"><button class="switch" id="entries" type="button" role="switch" aria-checked="true" aria-labelledby="entries-lbl"><span class="opt on">OPEN</span><span class="opt off">CLOSED</span></button></div>
+          <p class="help" id="entries-help">Closed stops new thoughts. The pile and the wheel keep working.</p>
+        </div>
+      </div>
+      <div class="set-row">
+        <label class="set-lbl" for="policy">NEW THOUGHTS</label>
+        <div class="set-ctl"><select id="policy">
           <option value="auto">Publish, but hold ones that trip the filter</option>
           <option value="pre">Hold every new thought for review</option>
           <option value="post">Publish everything right away</option>
-        </select>
-      </label>
-      <label>New PIN <input id="new-pin" type="password" inputmode="numeric" maxlength="12" placeholder="••••"></label>
-      <button class="pill" id="save-pin" type="button">SAVE PIN</button>
-      <button class="pill" id="lock-out" type="button" style="background:var(--pink)">EXIT</button>
-    </div>
-    <div class="team-set" id="team-set" hidden>
-      <span>ENTRIES</span>
-      <button class="pill entries" id="entries" type="button" aria-pressed="true">OPEN: TAKING NEW THOUGHTS</button>
-      <p class="help" id="entries-help">Close entries to stop new thoughts. The pile and the wheel keep working.</p>
-      <span>NAME</span><input id="team-name" maxlength="60" autocomplete="off"><button class="pill" id="save-name" type="button">SAVE</button>
-      <span>LOGO</span><input id="team-logo" type="url" maxlength="500" placeholder="paste a link (blank for none)"><span class="btns"><button class="pill" id="save-logo" type="button">SAVE</button><label class="pill upload">UPLOAD<input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label></span>
-      <p class="help">Upload a PNG, JPG, WebP or SVG up to 2 MB, or paste a link to one.</p>
-    </div>
-    <div class="tabs" role="tablist">
-      <button class="pill" role="tab" data-tab="pending" aria-selected="true">WAITING</button>
-      <button class="pill" role="tab" data-tab="approved" aria-selected="false">LIVE</button>
-      <button class="pill" role="tab" data-tab="rejected" aria-selected="false">HIDDEN</button>
-    </div>
-    <div id="mod-list"></div>
+        </select></div>
+      </div>
+      <div class="set-row">
+        <label class="set-lbl" for="new-pin">CHANGE PIN</label>
+        <div class="set-ctl"><input id="new-pin" type="password" maxlength="12" autocomplete="new-password" placeholder="new PIN, 4 to 12 characters"><button class="pill" id="save-pin" type="button">SAVE PIN</button></div>
+      </div>
+    </section>
   </div>
 </div>
 <div id="live" class="sr-only" aria-live="polite"></div>
@@ -1843,7 +1875,6 @@ $('form').addEventListener('submit', async e => {
   closeMenu(false);
 });
 $('menu-close').addEventListener('click', closeMenu);
-$('just-pile').addEventListener('click', closeMenu);
 $('add').addEventListener('click', () => { sfx.unlock(); sfx.click(); openMenu(); });
 $('skip').addEventListener('click', () => { if (ride) { ride.t = Math.max(ride.t, RIDE.BIN1 - .01); endRide(); } });
 $('snd').addEventListener('click', () => { sfx.unlock(); sfx.on = !sfx.on; try { localStorage.setItem('gvm-sound', sfx.on ? '1' : '0'); } catch (e) {} updateSoundBtn(); sfx.click(); });
@@ -1954,10 +1985,18 @@ $('pin-form').addEventListener('submit', async e => {
   else fail();
 });
 let remoteTeam = null;   // { name, logoUrl, locked, policy } from /api/settings
-function syncEntriesBtn() {
-  const b = $('entries'); b.setAttribute('aria-pressed', String(!ENTRIES_CLOSED));
-  b.textContent = ENTRIES_CLOSED ? 'CLOSED: NOT TAKING NEW THOUGHTS' : 'OPEN: TAKING NEW THOUGHTS';
+function syncEntriesBtn() { $('entries').setAttribute('aria-checked', String(!ENTRIES_CLOSED)); }
+// Thoughts / Settings tabs in the moderator station
+function showModTab(name, focus) {
+  document.querySelectorAll('[data-mtab]').forEach(b => {
+    const on = b.dataset.mtab === name; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
+    $(b.getAttribute('aria-controls')).hidden = !on; if (on && focus) b.focus();
+  });
 }
+document.querySelectorAll('[data-mtab]').forEach(b => {
+  b.addEventListener('click', () => showModTab(b.dataset.mtab));
+  b.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); showModTab(b.dataset.mtab === 'thoughts' ? 'settings' : 'thoughts', true); } });
+});
 function fillTeamSet() {
   if (!REMOTE || !remoteTeam) { $('team-set').hidden = true; return; }
   $('team-set').hidden = false; setClosed(remoteTeam.locked); syncEntriesBtn();
@@ -2004,12 +2043,12 @@ $('save-pin').addEventListener('click', async () => {
 });
 $('lock-out').addEventListener('click', () => {
   try { sessionStorage.removeItem(AUTH_KEY); sessionStorage.removeItem(MODPIN_KEY); } catch (e) {}
-  remoteTeam = null; $('admin').hidden = true; showToast('Signed out of the moderator station.');
+  remoteTeam = null; $('admin').hidden = true; showModTab('thoughts'); showToast('Logged out of the moderator station.');
   if (REMOTE) pullRemote().then(syncPile).catch(() => {});
 });
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { modTab = b.dataset.tab; renderAdmin(); }));
 function renderAdmin() {
-  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === modTab)));
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === modTab)));
   const all = readAll() || SEEDS, list = $('mod-list'); list.textContent = '';
   const rows = all.filter(n => (n.status || 'approved') === modTab);
   const counts = { pending: 0, approved: 0, rejected: 0 }; all.forEach(n => counts[n.status || 'approved']++);

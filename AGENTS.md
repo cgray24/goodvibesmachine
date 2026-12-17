@@ -62,6 +62,7 @@ See the table in README.md. Pages call `API_BASE + '/api/...'` where `API_BASE =
 
 - `team.html` and `wheel.html` came from a build (`build.py` in a separate "motion-studio" repo) and are large single files with canvas art. **They are now edited directly here**; there's no build step. Make small, targeted edits and keep the shared art in sync (the buddy art block in team.html is a copy of the wheel's).
 - Both still work when opened as a local file (`file://`): they fall back to localStorage ("THIS BROWSER ONLY"). Don't break that.
+- The wheel's game art is a fixed 1080×1920 canvas (`#c`) centered on screen; a second full-screen canvas (`#bg`, `renderOuter`) carries the same sunburst, vignette, sparkles and reveal spotlight out to the screen edges. Keep `drawStage`/`drawSpot` shared so the two line up.
 - `window.gm` in team.html is a test hook: `gm.freeze()`, `gm.step(seconds)`, `gm.state()`. Use it to step the ride animation frame by frame (ride timing constants: `RIDE`, `INTRO`).
 
 ## Setup (already done for production)
@@ -86,3 +87,4 @@ See the table in README.md. Pages call `API_BASE + '/api/...'` where `API_BASE =
 - 2026-12-17: Fixed the ride drawing track past the tunnel exit; team badge hides during the ride.
 - 2026-12-17: Moderator station split into Thoughts / Settings tabs; Sound + gear moved bottom-left; team badge top center; add-thought panel trimmed so it doesn't scroll.
 - 2026-12-17: Gear moved to bottom-right on the machine (Sound stays bottom-left). Wheel got a + ADD button with a QR sheet to the team's pile.
+- 2026-12-17: Wheel stage background fills any screen size; the wheel itself stays a centered 9:16 canvas.

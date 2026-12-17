@@ -14,6 +14,7 @@
 //   DELETE /:slug/api/notes/:id                                   (moderator)
 //   GET    /:slug/api/settings                                    (moderator; also how a page checks a PIN)
 //   PUT    /:slug/api/settings  { policy?, pin?, locked?, logoUrl?, name? }   (moderator)
+//   POST   /:slug/api/logo   raw image bytes, content-type image/png|jpeg|webp|svg+xml, up to 2 MB (moderator)
 // Moderator calls send the PIN in the x-mod-pin header.
 
 export const BUDDIES = ['speckles', 'bubbles', 'zest', 'breeze', 'pip', 'mallow'];
@@ -42,7 +43,28 @@ async function readBody(req) {
   try { const b = JSON.parse(raw); return b && typeof b === 'object' ? b : {}; } catch { throw new Error('gv:400:Bad request.'); }
 }
 
-export async function handle(req, { db, ip = '' }) {
+export const LOGO_MAX = 2 * 1024 * 1024;
+const LOGO_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+
+// Checks the bytes really are the image type claimed. SVGs with scripts or event handlers are refused.
+export function logoProblem(type, bytes) {
+  const b = bytes, n = b.length;
+  if (!LOGO_TYPES[type]) return 'The logo needs to be a PNG, JPG, WebP or SVG image.';
+  if (n === 0) return 'That file is empty.';
+  if (n > LOGO_MAX) return 'The logo needs to be 2 MB or smaller.';
+  const starts = (...sig) => sig.every((v, i) => b[i] === v);
+  if (type === 'image/png' && !starts(0x89, 0x50, 0x4e, 0x47)) return 'That file isn’t a PNG image.';
+  if (type === 'image/jpeg' && !starts(0xff, 0xd8, 0xff)) return 'That file isn’t a JPG image.';
+  if (type === 'image/webp' && !(starts(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50)) return 'That file isn’t a WebP image.';
+  if (type === 'image/svg+xml') {
+    const text = new TextDecoder().decode(b);
+    if (!/<svg[\s>]/i.test(text)) return 'That file isn’t an SVG image.';
+    if (/<script|<foreignObject|\son\w+\s*=|javascript:|<iframe|<embed|<object/i.test(text)) return 'That SVG has scripts or embedded content in it. Try a PNG instead.';
+  }
+  return null;
+}
+
+export async function handle(req, { db, storage, ip = '' }) {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');
   const method = req.method;
@@ -84,6 +106,23 @@ export async function handle(req, { db, ip = '' }) {
       if (text.length < 3 || text.length > 140) return fail(400, 'A good thought is 3 to 140 characters.');
       if (!BUDDIES.includes(buddyId)) return fail(400, 'Pick a buddy to carry it.');
       return json(201, await db.rpc('gv_add_note', { p_slug: slug, p_text: text, p_buddy: buddyId, p_flagged: flagged(text) }));
+    }
+    if (sub === '/logo' && method === 'POST') {
+      if (await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
+      if (!pin) return fail(401, 'That PIN didn’t match.');
+      await db.rpc('gv_get_settings', { p_slug: slug, p_pin: pin });            // checks the PIN before taking the file
+      if (!storage) return fail(500, 'Logo uploads aren’t set up on this server.');
+      const type = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const declared = Number(req.headers.get('content-length') || 0);
+      if (declared > LOGO_MAX) return fail(413, 'The logo needs to be 2 MB or smaller.');
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      const problem = logoProblem(type, bytes);
+      if (problem) return fail(bytes.length > LOGO_MAX ? 413 : 400, problem);
+      const path = `${slug}/logo-${Date.now().toString(36)}.${LOGO_TYPES[type]}`;
+      const url = await storage.upload(path, bytes, type);
+      const team = await db.rpc('gv_update_settings', { p_slug: slug, p_pin: pin, p_patch: { logoUrl: url } });
+      try { await storage.removeOthers(slug, path); } catch (e) { console.error('old logo cleanup', e); }
+      return json(200, team);
     }
     if (sub === '/settings' || noteId) {
       if (await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');

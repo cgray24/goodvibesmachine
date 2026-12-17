@@ -140,6 +140,11 @@ footer { margin-top: 40px; text-align: center; font: 700 13px GVUI, sans-serif; 
 .logo-prev { flex: none; width: 56px; height: 56px; border-radius: 50%; border: 4px solid var(--ink); background: #fff center / contain no-repeat;
   box-shadow: 0 4px 0 var(--ink); display: grid; place-items: center; font: 900 20px GVCond, sans-serif; color: var(--muted); overflow: hidden; }
 .logo-prev img { width: 100%; height: 100%; object-fit: contain; }
+.upload { flex: none; cursor: pointer; white-space: nowrap; }
+.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.upload:focus-within { outline: 4px solid var(--gold); outline-offset: 3px; }
+.or { flex: none; font: 800 12px GVUI, sans-serif; letter-spacing: .1em; color: var(--muted); }
+@media (max-width: 520px) { .logo-row { flex-wrap: wrap; } .logo-row .input { flex-basis: 100%; order: 3; } }
 .msg { min-height: 20px; margin: 4px 2px 12px; font: 700 14px/1.3 GVUI, sans-serif; color: #C42A55; }
 .sheet .cta { width: 100%; }
 .note { margin: 14px 2px 0; padding: 12px 14px; border: 3px dashed var(--ink); border-radius: 14px; background: #FFF0C2;
@@ -216,8 +221,11 @@ footer { margin-top: 40px; text-align: center; font: 700 13px GVUI, sans-serif; 
         <input class="input" id="pin2" type="password" minlength="4" maxlength="12" autocomplete="new-password" required></div>
     </div>
 
-    <div class="f"><label for="logo">LOGO <small>(optional, a link to an image)</small></label>
-      <div class="logo-row"><input class="input" id="logo" type="url" maxlength="500" inputmode="url" placeholder="https://…/logo.png">
+    <div class="f"><span class="lbl" id="logo-lbl">LOGO <small>(optional: PNG, JPG, WebP or SVG up to 2 MB)</small></span>
+      <div class="logo-row">
+        <label class="pill upload"><input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-describedby="logo-lbl">UPLOAD IMAGE</label>
+        <span class="or">OR</span>
+        <input class="input" id="logo" type="url" maxlength="500" inputmode="url" placeholder="paste a link" aria-labelledby="logo-lbl">
         <span class="logo-prev" id="logo-prev" aria-hidden="true">?</span></div>
       <p class="hint" id="logo-hint"></p></div>
 
@@ -233,6 +241,7 @@ footer { margin-top: 40px; text-align: center; font: 700 13px GVUI, sans-serif; 
     <span class="ribbon">YOU’RE ON THE AIR</span>
     <h2 class="show" id="done-title">Your machine is ready!</h2>
     <div class="done-team"><span class="logo-prev" id="done-logo" aria-hidden="true"></span><b id="done-name"></b></div>
+    <p class="hint bad" id="done-logo-note" role="alert" hidden></p>
     <div class="share"><span class="lbl">THE MACHINE · SHARE WITH YOUR TEAM</span>
       <div class="row"><a id="done-machine" href="#"></a><button class="pill" type="button" data-copy="done-machine">COPY</button></div></div>
     <div class="share"><span class="lbl">THE WHEEL · PUT IT ON THE BIG SCREEN</span>
@@ -315,13 +324,28 @@ function showLogo(el, url, fallback) {
   el.textContent = ''; el.style.backgroundImage = '';
   if (!url) { el.textContent = fallback || '?'; return; }
   const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer';
-  img.onload = () => { el.textContent = ''; el.appendChild(img); if (el.id === 'logo-prev') setHint($('logo-hint'), ''); };
+  img.onload = () => { el.textContent = ''; el.appendChild(img); if (el.id === 'logo-prev' && !logoFile) setHint($('logo-hint'), ''); };
   img.onerror = () => { el.textContent = '!'; if (el.id === 'logo-prev') setHint($('logo-hint'), 'Couldn’t load an image from that link. Check it opens in a new tab.', 'bad'); };
   img.src = url;
 }
-let logoTimer = 0;
+let logoTimer = 0, logoFile = null;
+const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
+$('logo-file').addEventListener('change', () => {
+  const f = $('logo-file').files[0]; logoFile = null; if (!f) return;
+  if (!LOGO_TYPES.includes(f.type)) { $('logo-file').value = ''; $('logo-prev').textContent = '!'; return setHint($('logo-hint'), 'Pick a PNG, JPG, WebP or SVG image.', 'bad'); }
+  if (f.size > 2 * 1024 * 1024) { $('logo-file').value = ''; $('logo-prev').textContent = '!'; return setHint($('logo-hint'), 'That image is over 2 MB. Try a smaller one.', 'bad'); }
+  logoFile = f; $('logo').value = '';
+  showLogo($('logo-prev'), URL.createObjectURL(f)); setHint($('logo-hint'), f.name, 'ok');
+});
+async function uploadLogo(slug, pin, file) {
+  const r = await fetch('/' + slug + '/api/logo', { method: 'POST', headers: { 'content-type': file.type, 'x-mod-pin': pin }, body: file });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'The logo didn’t upload.');
+  return j;
+}
 $('logo').addEventListener('input', () => {
   clearTimeout(logoTimer);
+  if (logoFile) { logoFile = null; $('logo-file').value = ''; }
   logoTimer = setTimeout(() => {
     const v = $('logo').value.trim();
     if (v && !/^https?:\/\/\S+$/i.test(v)) { $('logo-prev').textContent = '!'; return setHint($('logo-hint'), 'Paste a link that starts with https://', 'bad'); }
@@ -339,21 +363,28 @@ $('make-form').addEventListener('submit', async e => {
   if (slugState.slug === slug && !slugState.available && $('slug-hint').classList.contains('bad')) return bad($('slug-hint').textContent, 'slug');
   if (pin.length < 4 || pin.length > 12) return bad('The PIN needs 4 to 12 characters.', 'pin');
   if (pin !== $('pin2').value.trim()) return bad('The two PINs don’t match.', 'pin2');
-  if (logo && !/^https?:\/\/\S+$/i.test(logo)) return bad('The logo needs to be a link that starts with https://', 'logo');
+  if (!logoFile && logo && !/^https?:\/\/\S+$/i.test(logo)) return bad('The logo needs to be a link that starts with https://', 'logo');
 
   const go = $('make-go'); go.disabled = true; go.textContent = 'BUILDING…';
   try {
     const r = await fetch('/api/teams', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name, slug, pin, logoUrl: logo || null }) });
+      body: JSON.stringify({ name, slug, pin, logoUrl: logoFile ? null : (logo || null) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { msg.textContent = j.error || 'Something went wrong. Try again.'; if (r.status === 409) { slugState.available = false; checkSlug(); } return; }
     try { sessionStorage.setItem('gvm-new-team', j.slug); } catch (x) {}
-    $('make').hidden = true; showDone(j);
+    let team = j, logoNote = '';
+    if (logoFile) {
+      go.textContent = 'UPLOADING LOGO…';
+      try { team = await uploadLogo(j.slug, pin, logoFile); }
+      catch (err) { logoNote = err.message + ' Your team is ready anyway: add a logo later in the moderator station.'; }
+    }
+    $('make').hidden = true; showDone(team, logoNote);
   } catch (err) { msg.textContent = 'Couldn’t reach the server. Check your connection and try again.'; }
   finally { go.disabled = false; go.textContent = 'BUILD MY MACHINE!'; }
 });
 
-function showDone(team) {
+function showDone(team, logoNote) {
+  $('done-logo-note').hidden = !logoNote; $('done-logo-note').textContent = logoNote || '';
   const base = location.origin + '/' + team.slug;
   $('done-name').textContent = team.name;
   showLogo($('done-logo'), team.logoUrl, team.name.trim().charAt(0).toUpperCase());

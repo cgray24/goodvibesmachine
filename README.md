@@ -42,7 +42,7 @@ Then open your site, press **CREATE YOUR TEAM**, and you're live.
   - choose what happens to new thoughts: publish all, hold all for review, or publish but hold what the word filter flags
   - approve, hide or delete thoughts (WAITING / LIVE / HIDDEN tabs)
   - close or open **entries** (closed = nobody can add thoughts; the pile and wheel keep working)
-  - change the team name, logo link and PIN
+  - change the team name and PIN, and upload a logo (or paste a link to one)
 - **No PIN reset yet.** If a team loses its PIN, reset it in Supabase's SQL editor:
   `update teams set pin_hash = extensions.crypt('NEWPIN', extensions.gen_salt('bf', 8)) where slug = 'the-team';`
 - **Wheel on a TV or Korbyt screen:** `https://<your-site>/<team>/wheel?auto=15` spins by itself after 15 seconds idle.
@@ -59,6 +59,7 @@ Then open your site, press **CREATE YOUR TEAM**, and you're live.
 | `PATCH /<slug>/api/notes/:id` `{status}` | moderator | `approved`, `pending` or `rejected` |
 | `DELETE /<slug>/api/notes/:id` | moderator | |
 | `GET` / `PUT /<slug>/api/settings` `{policy?, pin?, locked?, logoUrl?, name?}` | moderator | |
+| `POST /<slug>/api/logo` (raw image body) | moderator | PNG, JPG, WebP or SVG up to 2 MB. Stored in the public `logos` bucket in Supabase Storage (created on first upload); a new upload replaces the old file. |
 
 Moderator calls send the PIN in the `x-mod-pin` header. Policies: `auto` publishes but holds what the filter flags, `pre` holds everything for review, `post` publishes everything. Rate limits: 12 posts a minute per address, 40 moderator calls a minute per address and team, 5 new teams a minute per address.
 

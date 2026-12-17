@@ -2,10 +2,16 @@
 //   DATABASE_URL=postgres://... npm test
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, flagged } from '../netlify/lib/core.mjs';
+import { handle, flagged, logoProblem } from '../netlify/lib/core.mjs';
 import { connect } from './pgdb.mjs';
 
 let db, ipN = 0;
+// Stand-in for Supabase Storage.
+const files = new Map();
+const storage = {
+  async upload(path, bytes, type) { files.set(path, { bytes, type }); return 'https://files.test/logos/' + path; },
+  async removeOthers(folder, keep) { for (const k of [...files.keys()]) if (k.startsWith(folder + '/') && k !== keep) files.delete(k); },
+};
 const run = Date.now().toString(36);
 const slugA = 'team-a-' + run, slugB = 'team-b-' + run;
 
@@ -18,11 +24,11 @@ after(async () => {
 });
 
 // Each call gets its own address unless one is given, so rate limits don't trip by accident.
-async function call(method, path, { body, pin, ip } = {}) {
-  const headers = { 'content-type': 'application/json' };
+async function call(method, path, { body, pin, ip, raw, type } = {}) {
+  const headers = { 'content-type': type || 'application/json' };
   if (pin) headers['x-mod-pin'] = pin;
-  const req = new Request('https://gv.test' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  const res = await handle(req, { db, ip: ip || 'ip' + (++ipN) });
+  const req = new Request('https://gv.test' + path, { method, headers, body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body) });
+  const res = await handle(req, { db, storage, ip: ip || 'ip' + (++ipN) });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
@@ -154,4 +160,31 @@ test('unknown routes', async () => {
   assert.equal((await call('GET', '/api/nope')).status, 404);
   assert.equal((await call('GET', `/${slugA}/api/nope`)).status, 404);
   assert.equal((await call('GET', '/api/health')).status, 200);
+});
+
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+test('logo checks', () => {
+  assert.equal(logoProblem('image/png', PNG), null);
+  assert.match(logoProblem('image/png', new Uint8Array([1, 2, 3])), /isn’t a PNG/);
+  assert.match(logoProblem('image/gif', PNG), /PNG, JPG, WebP or SVG/);
+  assert.match(logoProblem('image/png', new Uint8Array(2 * 1024 * 1024 + 1).fill(0x89)), /2 MB/);
+  assert.equal(logoProblem('image/svg+xml', new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>')), null);
+  assert.match(logoProblem('image/svg+xml', new TextEncoder().encode('<svg><script>alert(1)</script></svg>')), /scripts/);
+  assert.match(logoProblem('image/svg+xml', new TextEncoder().encode('<svg onload="x()"></svg>')), /scripts/);
+});
+
+test('logo upload', async () => {
+  assert.equal((await call('POST', `/${slugB}/api/logo`, { raw: PNG, type: 'image/png' })).status, 401);
+  assert.equal((await call('POST', `/${slugB}/api/logo`, { raw: PNG, type: 'image/png', pin: '9876' })).status, 401, "A's PIN can't change B's logo");
+  assert.equal(files.size, 0, 'nothing stored without the right PIN');
+  const r1 = await call('POST', `/${slugB}/api/logo`, { raw: PNG, type: 'image/png', pin: '2222' });
+  assert.equal(r1.status, 200); assert.match(r1.body.logoUrl, new RegExp('^https://files.test/logos/' + slugB + '/logo-.+\\.png$'));
+  assert.equal((await call('GET', `/${slugB}/api/team`)).body.logoUrl, r1.body.logoUrl);
+  await new Promise(r => setTimeout(r, 5));
+  const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+  const r2 = await call('POST', `/${slugB}/api/logo`, { raw: svg, type: 'image/svg+xml', pin: '2222' });
+  assert.equal(r2.status, 200); assert.match(r2.body.logoUrl, /\.svg$/);
+  assert.equal([...files.keys()].filter(k => k.startsWith(slugB + '/')).length, 1, 'old logo removed');
+  assert.equal((await call('POST', `/${slugB}/api/logo`, { raw: new Uint8Array([1, 2]), type: 'image/png', pin: '2222' })).status, 400);
+  assert.equal((await call('POST', `/${slugB}/api/logo`, { raw: PNG, type: 'text/html', pin: '2222' })).status, 400);
 });

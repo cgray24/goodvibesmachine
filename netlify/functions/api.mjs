@@ -19,10 +19,40 @@ function db() {
   };
 }
 
+// Team logos live in a public Supabase Storage bucket, one folder per team. The bucket is
+// created the first time someone uploads, so there's nothing to set up by hand.
+const BUCKET = 'logos';
+let bucketReady = null;
+function ensureBucket() {
+  bucketReady ||= (async () => {
+    const { error } = await client.storage.getBucket(BUCKET);
+    if (!error) return;
+    const made = await client.storage.createBucket(BUCKET, {
+      public: true, fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'],
+    });
+    if (made.error && !/exist/i.test(made.error.message)) throw new Error(made.error.message);
+  })().catch(e => { bucketReady = null; throw e; });
+  return bucketReady;
+}
+const storage = {
+  async upload(path, bytes, contentType) {
+    await ensureBucket();
+    const { error } = await client.storage.from(BUCKET).upload(path, bytes, { contentType, upsert: true, cacheControl: '31536000' });
+    if (error) throw new Error(error.message);
+    return client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  },
+  async removeOthers(folder, keep) {
+    const { data, error } = await client.storage.from(BUCKET).list(folder, { limit: 100 });
+    if (error) throw new Error(error.message);
+    const old = (data || []).map(f => folder + '/' + f.name).filter(p => p !== keep);
+    if (old.length) { const r = await client.storage.from(BUCKET).remove(old); if (r.error) throw new Error(r.error.message); }
+  },
+};
+
 export default async (req, context) => {
   let conn;
   try { conn = db(); } catch (e) { console.error(e.message); return Response.json({ error: 'The server isn’t set up yet.' }, { status: 500 }); }
-  return handle(req, { db: conn, ip: context.ip || '' });
+  return handle(req, { db: conn, storage, ip: context.ip || '' });
 };
 
 export const config = { path: ['/api/*', '/:slug/api/*'] };

@@ -24,11 +24,75 @@
     touch-action: none; cursor: grab;
   }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* ---------- "Add a good thought" button + QR sheet ---------- */
+  :root { --ink: #1d0b36; --gold: #FFC531; --cream: #FFF6E5; --pink: #FF3B6E; --muted: #6b5a8a; }
+  [hidden] { display: none !important; }
+  .gv-add {
+    position: fixed; z-index: 4; top: calc(14px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right));
+    font: 900 20px/1 GVDisplay, "Arial Black", sans-serif; letter-spacing: .02em; color: #fff; cursor: pointer;
+    -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill;
+    background: linear-gradient(#FFC531 0 56%, #E08A00 56%); border: 4px solid var(--ink); border-radius: 999px;
+    padding: 12px 22px 10px; box-shadow: 0 6px 0 var(--ink), inset 0 4px 0 rgba(255,255,255,.5);
+    transition: transform .08s, box-shadow .08s;
+  }
+  .gv-add:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink), inset 0 4px 0 rgba(255,255,255,.5); }
+  .gv-add:focus-visible, .gv-qr .close:focus-visible, .gv-qr a:focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
+  .gv-qr {
+    position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 12px;
+    background: rgba(16,4,38,.62); animation: gvfade .25s ease-out; touch-action: auto;
+    -webkit-user-select: text; user-select: text;
+  }
+  .gv-qr .sheet {
+    position: relative; width: min(460px, 100%); max-height: 100%; overflow: auto; text-align: center;
+    background: var(--cream); color: var(--ink); border: 6px solid var(--ink); border-radius: 30px; box-shadow: 0 14px 0 var(--ink);
+    padding: 24px 26px 26px; animation: gvpop .4s cubic-bezier(.2,1.4,.4,1); font-family: GVUI, system-ui, sans-serif;
+  }
+  .gv-qr .ribbon {
+    display: inline-block; background: var(--pink); color: #fff; border: 4px solid var(--ink); border-radius: 9px;
+    padding: 4px 14px 3px; font: 800 13px/1.2 GVUI, sans-serif; letter-spacing: .2em; box-shadow: 0 4px 0 var(--ink);
+  }
+  .gv-qr h2 {
+    margin: 14px 40px 8px; font: 900 clamp(28px, 7vw, 38px)/1.05 GVDisplay, "Arial Black", sans-serif; color: var(--gold);
+    -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; text-shadow: 0 .08em 0 var(--ink);
+  }
+  .gv-qr p { margin: 0 0 16px; font: 600 16px/1.4 GVUI, sans-serif; color: var(--muted); }
+  .gv-qr .code {
+    width: min(280px, 72vw); aspect-ratio: 1; margin: 0 auto 16px; padding: 14px; background: #fff;
+    border: 5px solid var(--ink); border-radius: 22px; box-shadow: 0 8px 0 var(--ink);
+  }
+  .gv-qr .code svg { display: block; width: 100%; height: 100%; }
+  .gv-qr .code.none { display: grid; place-items: center; font: 700 15px/1.4 GVUI, sans-serif; color: var(--muted); }
+  .gv-qr a.url { font: 800 15px/1.3 GVUI, sans-serif; color: #4A2496; word-break: break-all; }
+  .gv-qr .close {
+    position: absolute; top: 14px; right: 14px; width: 48px; height: 48px; border-radius: 50%; padding: 0; cursor: pointer;
+    background: var(--pink); border: 4px solid var(--ink); box-shadow: 0 4px 0 var(--ink); display: grid; place-items: center;
+  }
+  .gv-qr .close svg { width: 22px; height: 22px; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; fill: none; }
+  .gv-qr .close:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  @keyframes gvpop { from { transform: scale(.88); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes gvfade { from { opacity: 0; } to { opacity: 1; } }
+  @media (max-width: 520px) {
+    .gv-add { font-size: 17px; padding: 10px 16px 8px; -webkit-text-stroke-width: 4px; top: calc(10px + env(safe-area-inset-top)); right: 10px; }
+    .gv-qr .sheet { padding: 20px 16px 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .gv-qr, .gv-qr .sheet { animation: none; } }
 </style>
 </head>
 <body>
 <canvas id="c" width="1080" height="1920" aria-label="Good Vibes Wheel. A game-show wheel of gumball buddies. Press Space, tap SPIN, or pull the wheel down to spin. The buddy you land on breaks out of its glass and reads you a good thought."></canvas>
 <div id="live" class="sr-only" aria-live="polite"></div>
+<button class="gv-add" id="gv-add" type="button" aria-haspopup="dialog" aria-controls="gv-qr">+ ADD</button>
+<div class="gv-qr" id="gv-qr" role="dialog" aria-modal="true" aria-labelledby="gv-qr-title" hidden>
+  <div class="sheet">
+    <button type="button" class="close" id="gv-qr-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <span class="ribbon">TELL ME SOMETHING GOOD</span>
+    <h2 id="gv-qr-title">Add a Good Thought</h2>
+    <p>Scan with your phone camera to open the pile, pick a buddy and drop in your good thought.</p>
+    <div class="code" id="gv-qr-code"></div>
+    <a class="url" id="gv-qr-url" target="_blank" rel="noopener"></a>
+  </div>
+</div>
+<script src="/qrcode.js"></script>
 <script src="/gv-team.js"></script>
 <script>
 // Good Vibes Wheel: the output portal for the Gumball Buddies "Tell Me Something Good" page.
@@ -1331,6 +1395,8 @@ cv.addEventListener('pointerup', e => {
 });
 cv.addEventListener('pointercancel', e => { pressed = null; if (drag) { drag = null; mode = 'idle'; } });
 addEventListener('keydown', e => {
+  if (!qrSheet.hidden) { if (e.code === 'Escape') closeQr(); return; }   // the QR sheet owns the keyboard while open
+  if (e.target === qrOpenBtn && (e.code === 'Space' || e.code === 'Enter')) return;
   sfx.unlock(); idleT = 0;
   if (e.code === 'Space' || e.code === 'Enter') {
     e.preventDefault();
@@ -1339,6 +1405,39 @@ addEventListener('keydown', e => {
   } else if (e.code === 'Escape' && mode === 'reveal') closeReveal(false);
   else if (e.key === 'm' || e.key === 'M') { sfx.on = !sfx.on; try { localStorage.setItem('gvw-sound', sfx.on ? '1' : '0'); } catch (err) {} }
 });
+
+/* ================================================================== *
+ *  "+ ADD" button: a QR code that opens this team's pile on a phone
+ * ================================================================== */
+const qrSheet = document.getElementById('gv-qr'), qrOpenBtn = document.getElementById('gv-add');
+function pileUrl() {
+  if (/^https?:$/.test(location.protocol)) return location.origin + (TEAM_SLUG ? '/' + TEAM_SLUG : '/');
+  return new URL('team.html', location.href).href;   // opened as a local file
+}
+function openQr() {
+  const url = pileUrl(), box = document.getElementById('gv-qr-code'), link = document.getElementById('gv-qr-url');
+  link.href = url; link.textContent = url.replace(/^https?:\/\//, '');
+  box.classList.remove('none'); box.textContent = '';
+  try {
+    const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make();
+    const n = qr.getModuleCount();
+    let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
+    box.innerHTML = '<svg viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges" role="img" aria-label="QR code for ' +
+      url.replace(/[&<>"]/g, '') + '"><path fill="#1d0b36" d="' + d + '"/></svg>';
+  } catch (err) {
+    box.classList.add('none'); box.textContent = 'The QR code could not be drawn here. Open the link below instead.';
+  }
+  qrSheet.hidden = false; qrOpenBtn.setAttribute('aria-expanded', 'true');
+  document.getElementById('gv-qr-close').focus();
+}
+function closeQr() {
+  if (qrSheet.hidden) return;
+  qrSheet.hidden = true; qrOpenBtn.setAttribute('aria-expanded', 'false'); qrOpenBtn.focus();
+}
+qrOpenBtn.addEventListener('click', openQr);
+document.getElementById('gv-qr-close').addEventListener('click', closeQr);
+qrSheet.addEventListener('click', e => { if (e.target === qrSheet) closeQr(); });
 
 /* ================================================================== *
  *  Loop + test hooks

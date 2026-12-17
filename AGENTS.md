@@ -7,7 +7,7 @@ Read this before changing anything. For the look and feel, read [STYLE.md](STYLE
 A team social game for sharing good news. Each team gets its own machine:
 
 - **The machine** (`/<team>`): teammates pick a gumball **buddy** and write a short good thought (3 to 140 characters). After DISPENSE, a ride animation follows the gumball through the machine into **the pile**, where anyone can tap a gumball to read it.
-- **The wheel** (`/<team>/wheel`): a game-show wheel of buddies for a TV or meeting. Spin it, the buddy you land on breaks out of its glass and reads a thought. Each screen cycles through every thought before repeating (kept per screen in localStorage); this is intended.
+- **The wheel** (`/<team>/wheel`): a game-show wheel of buddies for a TV or meeting. Spin it, the buddy you land on breaks out of its glass and reads a thought. **+ ADD** (top right) opens "Add a Good Thought" with a QR code to the team's pile so people in the room can add one from their phone. Each screen cycles through every thought before repeating (kept per screen in localStorage); this is intended.
 - **The landing page** (`/`): "Create your team" and "Already have a team?".
 
 Live site: https://goodvibesmachine.netlify.app (Netlify, deploys `main`). Data: Supabase (Postgres + Storage).
@@ -22,7 +22,7 @@ Live site: https://goodvibesmachine.netlify.app (Netlify, deploys `main`). Data:
   - **Entries** open or closed. Closed: the API refuses new thoughts with 423 and the machine shows a "closed" note; the pile and wheel keep working.
   - Change name, PIN, logo (upload a file or paste a link). LOGOUT (next to close) signs out.
   - Layout: two tabs, **Thoughts** (help text + WAITING/LIVE/HIDDEN filters + list) and **Settings** (Name, Logo, Thought entries Open/Closed, New thoughts policy, Change PIN).
-  - Opened from the gear button bottom-left on the machine: straight to the station if this tab is logged in, otherwise the PIN prompt.
+  - Opened from the gear button bottom-right on the machine: straight to the station if this tab is logged in, otherwise the PIN prompt.
 - Word filter: `BLOCKLIST` + spam rules (links, emails, long digit runs, repeated characters) in `netlify/lib/core.mjs`. The machine page has a copy for its offline mode; keep them the same.
 - New teams start with 6 sample thoughts (`sample: true`) so the wheel has something to spin.
 
@@ -33,6 +33,7 @@ public/                  static site (Netlify publish dir)
   index.html             landing page: create team, find team
   team.html              the machine (served at /:slug)
   wheel.html             the wheel (served at /:slug/wheel)
+  qrcode.js              QR code generator (qrcode-generator 2.0.4, MIT, Kazuhiko Arase) used by the wheel's + ADD sheet
   gv-team.js             shared by machine + wheel: loads the team, tab title, logo, "No team here" card
   fonts/                 GVDisplay, GVCond, GVUI (woff2; also embedded as base64 in team.html and wheel.html)
 netlify/functions/api.mjs  the only server code: Supabase client, Storage adapter, routes /api/* and /:slug/api/*
@@ -84,3 +85,4 @@ See the table in README.md. Pages call `API_BASE + '/api/...'` where `API_BASE =
 - 2026-12-17: Logos can be uploaded into Supabase Storage (free plan is enough) or linked.
 - 2026-12-17: Fixed the ride drawing track past the tunnel exit; team badge hides during the ride.
 - 2026-12-17: Moderator station split into Thoughts / Settings tabs; Sound + gear moved bottom-left; team badge top center; add-thought panel trimmed so it doesn't scroll.
+- 2026-12-17: Gear moved to bottom-right on the machine (Sound stays bottom-left). Wheel got a + ADD button with a QR sheet to the team's pile.

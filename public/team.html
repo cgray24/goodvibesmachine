@@ -236,6 +236,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .empty { padding: 26px; text-align: center; font: 700 15px GVUI, sans-serif; color: var(--muted); }
 
 /* ---------- team badge (logo + name), from gv-team.js ---------- */
+body.riding .team-badge { display: none; }
 .team-badge { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 3; pointer-events: none;
   display: flex; align-items: center; gap: 10px; max-width: min(360px, calc(100vw - 32px)); padding: 6px 16px 6px 6px;
   background: #fff; border: 4px solid var(--ink); border-radius: 999px; box-shadow: 0 6px 0 var(--ink); animation: pop .4s cubic-bezier(.2,1.4,.4,1); }
@@ -1509,7 +1510,7 @@ function drawTrackScene(rt, sc, t) {
   } else { g.fillStyle = '#12052a'; g.fillRect(-VW, -VH, VW * 3, VH * 3); }
 
   const items = [];
-  const first = Math.floor(sc) + 1, last = inTunnel ? Math.min(sc + 26, S_EXIT + 3) : Math.min(sc + 34, S_TUN);
+  const first = Math.floor(sc) + 1, last = inTunnel ? Math.min(sc + 26, S_EXIT) : Math.min(sc + 34, S_TUN);
   // track surface, curbs and outer wall, one unit at a time
   for (let s = Math.max(first - 1, 0); s < last; s++) {
     const s0 = Math.max(s, sc + .15), s1 = s + 1; if (s1 <= s0) continue;
@@ -1763,7 +1764,7 @@ function frame(now) {
 let toastTimer = 0;
 function showToast(text) { const el = $('toast'); el.textContent = text; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 5200); $('live').textContent = text; }
 const menuOpen = () => $('menu').classList.contains('open');
-function setHud(on) { $('add').hidden = !on || menuOpen(); }
+function setHud(on) { $('add').hidden = !on || menuOpen(); document.body.classList.toggle('riding', !on); }
 function updateSoundBtn() { $('snd').setAttribute('aria-pressed', String(sfx.on)); $('snd-wave').style.display = sfx.on ? '' : 'none'; $('snd-label').textContent = sfx.on ? 'SOUND ON' : 'SOUND OFF'; }
 
 let choice = null;                       // a buddy id, or 'surprise'

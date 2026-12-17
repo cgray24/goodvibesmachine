@@ -20,7 +20,9 @@ Live site: https://goodvibesmachine.netlify.app (Netlify, deploys `main`). Data:
   - New-thought policy: `auto` publish but hold what the filter flags (default), `pre` hold everything for review, `post` publish everything.
   - Review tabs WAITING / LIVE / HIDDEN: approve, hide (`rejected`), delete.
   - **Entries** open or closed. Closed: the API refuses new thoughts with 423 and the machine shows a "closed" note; the pile and wheel keep working.
-  - Change name, PIN, logo (upload a file or paste a link). EXIT signs out (it used to say LOCK; "lock" now means closing entries).
+  - Change name, PIN, logo (upload a file or paste a link). LOGOUT (next to close) signs out.
+  - Layout: two tabs, **Thoughts** (help text + WAITING/LIVE/HIDDEN filters + list) and **Settings** (Name, Logo, Thought entries Open/Closed, New thoughts policy, Change PIN).
+  - Opened from the gear button bottom-left on the machine: straight to the station if this tab is logged in, otherwise the PIN prompt.
 - Word filter: `BLOCKLIST` + spam rules (links, emails, long digit runs, repeated characters) in `netlify/lib/core.mjs`. The machine page has a copy for its offline mode; keep them the same.
 - New teams start with 6 sample thoughts (`sample: true`) so the wheel has something to spin.
 
@@ -81,3 +83,4 @@ See the table in README.md. Pages call `API_BASE + '/api/...'` where `API_BASE =
 - 2026-12-17: Wheel keeps per-screen no-repeat cycling.
 - 2026-12-17: Logos can be uploaded into Supabase Storage (free plan is enough) or linked.
 - 2026-12-17: Fixed the ride drawing track past the tunnel exit; team badge hides during the ride.
+- 2026-12-17: Moderator station split into Thoughts / Settings tabs; Sound + gear moved bottom-left; team badge top center; add-thought panel trimmed so it doesn't scroll.

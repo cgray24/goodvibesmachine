@@ -23,6 +23,9 @@
     width: min(100vw, 56.25vh); width: min(100vw, 56.25dvh);
     touch-action: none; cursor: grab;
   }
+  #c { position: relative; z-index: 1; }
+  /* the stage (sunburst, vignette, sparkles) carries on past the 9:16 game area to fill any screen */
+  #bg { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 0; pointer-events: none; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   /* ---------- "Add a good thought" button + QR sheet ---------- */
   :root { --ink: #1d0b36; --gold: #FFC531; --cream: #FFF6E5; --pink: #FF3B6E; --muted: #6b5a8a; }
@@ -79,6 +82,7 @@
 </style>
 </head>
 <body>
+<canvas id="bg" aria-hidden="true"></canvas>
 <canvas id="c" width="1080" height="1920" aria-label="Good Vibes Wheel. A game-show wheel of gumball buddies. Press Space, tap SPIN, or pull the wheel down to spin. The buddy you land on breaks out of its glass and reads you a good thought."></canvas>
 <div id="live" class="sr-only" aria-live="polite"></div>
 <button class="gv-add" id="gv-add" type="button" aria-haspopup="dialog" aria-controls="gv-qr">+ ADD</button>
@@ -847,16 +851,54 @@ function drawPointer() {
 
 /* ---------------- background, title, controls ---------------- */
 const SPARKS = (() => { const R = rng(99), a = []; for (let i = 0; i < 18; i++) a.push({ x: R() * W, y: R() < .5 ? 20 + R() * 300 : 1660 + R() * 240, s: 6 + R() * 12, p: R() * TAU }); return a; })();
-function drawBackground(t) {
-  g.fillStyle = '#2A1060'; g.fillRect(0, 0, W, H);
-  g.save(); g.translate(540, 980); g.rotate(t * .04);
-  g.fillStyle = '#3A1A80';
-  for (let k = 0; k < 24; k += 2) { const a = k * TAU / 24; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1500, a, a + TAU / 24); g.closePath(); g.fill(); }
-  g.restore();
+function drawStage(c, t, x0, y0, x1, y1) {
+  const R = Math.max(1500, Math.hypot(Math.max(540 - x0, x1 - 540), Math.max(980 - y0, y1 - 980)) + 40);
+  c.fillStyle = '#2A1060'; c.fillRect(x0, y0, x1 - x0, y1 - y0);
+  c.save(); c.translate(540, 980); c.rotate(t * .04);
+  c.fillStyle = '#3A1A80';
+  for (let k = 0; k < 24; k += 2) { const a = k * TAU / 24; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, a, a + TAU / 24); c.closePath(); c.fill(); }
+  c.restore();
   // stepped vignette
-  g.fillStyle = 'rgba(14,3,34,.28)'; g.beginPath(); g.rect(0, 0, W, H); g.arc(540, 980, 880, 0, TAU); g.fill('evenodd');
-  g.fillStyle = 'rgba(14,3,34,.25)'; g.beginPath(); g.rect(0, 0, W, H); g.arc(540, 980, 1080, 0, TAU); g.fill('evenodd');
+  c.fillStyle = 'rgba(14,3,34,.28)'; c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.arc(540, 980, 880, 0, TAU); c.fill('evenodd');
+  c.fillStyle = 'rgba(14,3,34,.25)'; c.beginPath(); c.rect(x0, y0, x1 - x0, y1 - y0); c.arc(540, 980, 1080, 0, TAU); c.fill('evenodd');
+}
+function drawBackground(t) {
+  drawStage(g, t, 0, 0, W, H);
   SPARKS.forEach(s => { const k = .5 + .5 * Math.sin(t * 2 + s.p); if (k > .25) sparkle(g, s.x, s.y, s.s * k, `rgba(255,230,160,${.35 + .5 * k})`); });
+}
+// Reveal spotlight: dark stage + rotating gold rays (drawn on the game canvas and, wider, on the outer stage).
+function drawSpot(c, t, dim, R) {
+  c.fillStyle = `rgba(16,4,38,${.8 * dim})`; c.fillRect(-1e5, -1e5, 2e5, 2e5);
+  c.save(); c.globalAlpha = dim; c.translate(540, 760); c.rotate(t * .25);
+  for (let k = 0; k < 16; k++) { const a = k * TAU / 16; c.fillStyle = k % 2 ? 'rgba(255,197,49,.16)' : 'rgba(255,59,110,.1)'; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, a, a + TAU / 32); c.closePath(); c.fill(); }
+  c.restore();
+}
+function revealDim() {
+  if (!reveal) return 0;
+  const out = mode === 'closing' ? 1 - ease.inOut(clamp(closeT / .45, 0, 1)) : 1;
+  return ease.out3(prog(reveal.t, .7, 1.4)) * out;
+}
+// The outer stage: same sunburst in the same place, filling the rest of the screen around the game canvas.
+const bgCv = document.getElementById('bg'), bgx = bgCv.getContext('2d');
+const OUTER_SPARKS = (() => { const R = rng(7), a = []; for (let i = 0; i < 40; i++) a.push({ u: R(), v: R(), s: 6 + R() * 12, p: R() * TAU }); return a; })();
+function renderOuter(t) {
+  const vw = innerWidth, vh = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  const bw = Math.round(vw * dpr), bh = Math.round(vh * dpr);
+  if (bgCv.width !== bw || bgCv.height !== bh) { bgCv.width = bw; bgCv.height = bh; }
+  const r = cv.getBoundingClientRect(), k = r.width / W;
+  if (!k) return;
+  if (r.left < 1 && r.top < 1 && r.right > vw - 1 && r.bottom > vh - 1) return;   // the game canvas already covers the screen
+  const x0 = -r.left / k, y0 = -r.top / k, x1 = (vw - r.left) / k, y1 = (vh - r.top) / k;
+  bgx.setTransform(dpr * k, 0, 0, dpr * k, dpr * r.left, dpr * r.top);
+  drawStage(bgx, t, x0, y0, x1, y1);
+  OUTER_SPARKS.forEach(s => {
+    const x = x0 + s.u * (x1 - x0), y = y0 + s.v * (y1 - y0);
+    if (x > -20 && x < W + 20 && y > -20 && y < H + 20) return;   // inside the game area, which has its own
+    const q = .5 + .5 * Math.sin(t * 2 + s.p); if (q > .25) sparkle(bgx, x, y, s.s * q, `rgba(255,230,160,${.35 + .5 * q})`);
+  });
+  const dim = revealDim();
+  if (dim > 0) drawSpot(bgx, t, dim, Math.hypot(x1 - x0, y1 - y0) + 1300);
+  if (reveal && flash > .02) { bgx.fillStyle = `rgba(255,255,255,${flash * .85})`; bgx.fillRect(x0, y0, x1 - x0, y1 - y0); }
 }
 // The team this wheel belongs to (name on the ribbon, logo in a badge), once gv-team.js has loaded it.
 let TEAM = null;
@@ -1150,13 +1192,10 @@ function drawReveal(t) {
     const a0 = wrapA(rv.seg * A + phi), y0 = CY + RAD * Math.sin(a0), y1 = CY + RAD * Math.sin(a0 + A);
     if (Math.floor(rt * 8) % 2 === 0) { g.strokeStyle = '#FFFFFF'; g.lineWidth = 12; rr(DL - 6, y0 - 4, DW + 12, y1 - y0 + 8, 16); g.stroke(); g.strokeStyle = GOLD; g.lineWidth = 6; g.stroke(); }
   }
-  const dim = ease.out3(prog(rt, .7, 1.4)) * out;
+  const dim = revealDim();
   if (dim <= 0) return;
   // spotlight: dark stage + rotating gold rays
-  g.fillStyle = `rgba(16,4,38,${.8 * dim})`; g.fillRect(0, 0, W, H);
-  g.save(); g.globalAlpha = dim; g.translate(540, 760); g.rotate(t * .25);
-  for (let k = 0; k < 16; k++) { const a = k * TAU / 16; g.fillStyle = k % 2 ? 'rgba(255,197,49,.16)' : 'rgba(255,59,110,.1)'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1300, a, a + TAU / 32); g.closePath(); g.fill(); }
-  g.restore();
+  drawSpot(g, t, dim, 1300);
   g.save(); g.globalAlpha = dim;
   g.fillStyle = 'rgba(255,197,49,.18)'; g.beginPath(); g.arc(540, 760, 380, 0, TAU); g.fill();
   g.fillStyle = 'rgba(255,197,49,.14)'; g.beginPath(); g.arc(540, 760, 460, 0, TAU); g.fill();
@@ -1327,6 +1366,7 @@ function drawParticles() {
  *  Render
  * ================================================================== */
 function render() {
+  renderOuter(clock);
   g.save();
   if (shake > .3) g.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
   drawBackground(clock);

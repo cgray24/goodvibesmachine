@@ -1,0 +1,83 @@
+# AGENTS.md: Good Vibes Machine
+
+Read this before changing anything. For the look and feel, read [STYLE.md](STYLE.md) too.
+
+## What this is
+
+A team social game for sharing good news. Each team gets its own machine:
+
+- **The machine** (`/<team>`): teammates pick a gumball **buddy** and write a short good thought (3 to 140 characters). After DISPENSE, a ride animation follows the gumball through the machine into **the pile**, where anyone can tap a gumball to read it.
+- **The wheel** (`/<team>/wheel`): a game-show wheel of buddies for a TV or meeting. Spin it, the buddy you land on breaks out of its glass and reads a thought. Each screen cycles through every thought before repeating (kept per screen in localStorage); this is intended.
+- **The landing page** (`/`): "Create your team" and "Already have a team?".
+
+Live site: https://goodvibesmachine.netlify.app (Netlify, deploys `main`). Data: Supabase (Postgres + Storage).
+
+## Teams and moderation
+
+- A team has a **name**, an **address** (slug, chosen at creation, 3 to 32 of `a-z 0-9 -`, no `--`, not reserved), a **moderator PIN** (4 to 12 characters, bcrypt-hashed in the database) and an optional **logo**.
+- The PIN is the only admin credential for now. There's no PIN reset in the UI; see README for the SQL. Supabase Auth may replace it later.
+- In the **moderator station** (MODERATOR button on the machine), with the PIN:
+  - New-thought policy: `auto` publish but hold what the filter flags (default), `pre` hold everything for review, `post` publish everything.
+  - Review tabs WAITING / LIVE / HIDDEN: approve, hide (`rejected`), delete.
+  - **Entries** open or closed. Closed: the API refuses new thoughts with 423 and the machine shows a "closed" note; the pile and wheel keep working.
+  - Change name, PIN, logo (upload a file or paste a link). EXIT signs out (it used to say LOCK; "lock" now means closing entries).
+- Word filter: `BLOCKLIST` + spam rules (links, emails, long digit runs, repeated characters) in `netlify/lib/core.mjs`. The machine page has a copy for its offline mode; keep them the same.
+- New teams start with 6 sample thoughts (`sample: true`) so the wheel has something to spin.
+
+## Architecture
+
+```
+public/                  static site (Netlify publish dir)
+  index.html             landing page: create team, find team
+  team.html              the machine (served at /:slug)
+  wheel.html             the wheel (served at /:slug/wheel)
+  gv-team.js             shared by machine + wheel: loads the team, tab title, logo, "No team here" card
+  fonts/                 GVDisplay, GVCond, GVUI (woff2; also embedded as base64 in team.html and wheel.html)
+netlify/functions/api.mjs  the only server code: Supabase client, Storage adapter, routes /api/* and /:slug/api/*
+netlify/lib/core.mjs     all API logic, no Netlify/Supabase imports (so it is testable)
+supabase/migrations/     tables, RLS, gv_* SQL functions
+tests/                   API tests + a local stand-in for Netlify (dev-server.mjs)
+legacy/                  the original single-team Node server, reference only; don't build on it
+netlify.toml             publish dir, function dir, /:slug and /:slug/wheel rewrites
+```
+
+### Security model (keep it)
+
+- The browser **never** talks to Supabase. No anon/publishable key in any page.
+- Every table has RLS on with **no policies**; `anon` and `authenticated` can do nothing.
+- The function uses the **secret / service_role key** (`SUPABASE_SERVICE_ROLE_KEY`) and calls only `gv_*` functions, which are `security definer` and granted to `service_role` only.
+- Every moderator action re-checks the PIN **inside the database** (`gv_team_for_mod`). Pages send it in the `x-mod-pin` header and keep it in sessionStorage for that tab only.
+- Rate limits (table `rate_hits`): 12 posts/min per IP, 40 moderator calls/min per IP and team, 5 team creations/min per IP, 60 slug checks/min.
+- Logo uploads: PIN checked before the body is read; PNG/JPG/WebP/SVG ≤ 2 MB; magic bytes verified; SVGs with scripts, event handlers or embeds refused. Stored at `logos/<slug>/logo-<time>.<ext>` in a public bucket the function creates on first upload; older files for the team are deleted.
+- Errors from SQL use `gv:<status>:<message>`; `core.mjs` turns them into HTTP responses. Messages are shown to users, so write them as friendly sentences.
+
+### API
+
+See the table in README.md. Pages call `API_BASE + '/api/...'` where `API_BASE = '/' + slug`; the function maps `/:slug/api/*`. Function routes win over the `netlify.toml` rewrites.
+
+### Pages
+
+- `team.html` and `wheel.html` came from a build (`build.py` in a separate "motion-studio" repo) and are large single files with canvas art. **They are now edited directly here**; there's no build step. Make small, targeted edits and keep the shared art in sync (the buddy art block in team.html is a copy of the wheel's).
+- Both still work when opened as a local file (`file://`): they fall back to localStorage ("THIS BROWSER ONLY"). Don't break that.
+- `window.gm` in team.html is a test hook: `gm.freeze()`, `gm.step(seconds)`, `gm.state()`. Use it to step the ride animation frame by frame (ride timing constants: `RIDE`, `INTRO`).
+
+## Setup (already done for production)
+
+1. Supabase: run `supabase/migrations/*.sql` in the SQL Editor (in order).
+2. Netlify: publish dir `public`, no build command, base dir blank. Env vars `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (the **secret** `sb_secret_...` key).
+3. Deploys come from `main`. Deploy previews are behind Netlify login.
+
+## Working on it
+
+- **Tests:** `npm install`, then with a local Postgres that has the migration applied and roles `anon`, `authenticated`, `service_role`: `DATABASE_URL=postgres://... npm test`. Tests call the real `handle()` against Postgres with a fake Storage.
+- **Run locally:** `DATABASE_URL=... node tests/dev-server.mjs` serves the site at http://localhost:8888 with the same routes as Netlify and in-memory logo storage.
+- **Check UI changes in a real browser** (Playwright/Chromium) at desktop and phone widths before opening a PR. Screenshots catch layout problems the tests can't.
+- Schema changes: add a **new** migration file; don't edit an applied one. Keep migrations idempotent (`if not exists`, `create or replace`).
+- Branch, PR to `main`, assign `cgray24`. Chris merges (or asks for the merge).
+
+## Decisions log
+
+- 2026-12-17: Moved from single-team Node server to Netlify + Supabase, multi-team by slug. PIN as simple admin password for now.
+- 2026-12-17: Wheel keeps per-screen no-repeat cycling.
+- 2026-12-17: Logos can be uploaded into Supabase Storage (free plan is enough) or linked.
+- 2026-12-17: Fixed the ride drawing track past the tunnel exit; team badge hides during the ride.

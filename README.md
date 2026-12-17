@@ -6,6 +6,8 @@ Teams share good thoughts, carried by gumball buddies, and a game-show wheel pic
 - `/<team-slug>` the machine: write a good thought
 - `/<team-slug>/wheel` the wheel: spin to read one
 
+For contributors and AI agents: start with [AGENTS.md](AGENTS.md) and [STYLE.md](STYLE.md).
+
 Hosted on **Netlify** (static pages + one function), data in **Supabase** (Postgres).
 
 ## How it fits together

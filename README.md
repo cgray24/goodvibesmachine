@@ -34,12 +34,18 @@ The browser never talks to Supabase. All tables have row level security on with 
    - `SUPABASE_SERVICE_ROLE_KEY` = the service_role key (keep this secret; never put it in a page)
 3. Deploy. Check `https://<your-site>/api/health` returns `{"ok":true}`.
 
-Until the landing page lands, create a team with:
+Then open your site, press **CREATE YOUR TEAM**, and you're live.
 
-```
-curl -X POST https://<your-site>/api/teams -H 'content-type: application/json' \
-  -d '{"name":"My Team","slug":"my-team","pin":"1234"}'
-```
+## Running a team
+
+- **Moderator station:** on the machine, open the menu and press **MODERATOR**, then enter the team PIN. From there you can:
+  - choose what happens to new thoughts: publish all, hold all for review, or publish but hold what the word filter flags
+  - approve, hide or delete thoughts (WAITING / LIVE / HIDDEN tabs)
+  - close or open **entries** (closed = nobody can add thoughts; the pile and wheel keep working)
+  - change the team name, logo link and PIN
+- **No PIN reset yet.** If a team loses its PIN, reset it in Supabase's SQL editor:
+  `update teams set pin_hash = extensions.crypt('NEWPIN', extensions.gen_salt('bf', 8)) where slug = 'the-team';`
+- **Wheel on a TV or Korbyt screen:** `https://<your-site>/<team>/wheel?auto=15` spins by itself after 15 seconds idle.
 
 ## API
 

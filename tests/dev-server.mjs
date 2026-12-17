@@ -11,6 +11,13 @@ import { connect } from './pgdb.mjs';
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 const db = await connect();
+const PORT = Number(process.env.PORT) || 8888;
+// Logos are kept in memory and served from /__files/ (stands in for Supabase Storage).
+const files = new Map();
+const storage = {
+  async upload(path, bytes, type) { files.set(path, { bytes, type }); return `http://localhost:${PORT}/__files/${path}`; },
+  async removeOthers(folder, keep) { for (const k of [...files.keys()]) if (k.startsWith(folder + '/') && k !== keep) files.delete(k); },
+};
 
 function route(path) {
   if (path === '/') return 'index.html';
@@ -24,12 +31,16 @@ http.createServer(async (req, res) => {
   if (/^\/(api|[^/]+\/api)\//.test(url.pathname)) {
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks);
-    const r = await handle(new Request('http://localhost' + req.url, { method: req.method, headers: req.headers, body }), { db, ip: req.socket.remoteAddress });
+    const r = await handle(new Request('http://localhost' + req.url, { method: req.method, headers: req.headers, body }), { db, storage, ip: req.socket.remoteAddress });
     res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()));
     return;
+  }
+  if (url.pathname.startsWith('/__files/')) {
+    const f = files.get(url.pathname.slice(9)); if (!f) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': f.type }); return res.end(Buffer.from(f.bytes));
   }
   const file = normalize(join(PUBLIC, route(url.pathname)));
   if (!file.startsWith(normalize(PUBLIC) + sep)) { res.writeHead(403); return res.end(); }
   try { const b = await readFile(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }); res.end(b); }
   catch { res.writeHead(404); res.end('Not found'); }
-}).listen(Number(process.env.PORT) || 8888, () => console.log('dev server on http://localhost:' + (Number(process.env.PORT) || 8888)));
+}).listen(PORT, () => console.log('dev server on http://localhost:' + PORT));

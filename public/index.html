@@ -91,9 +91,6 @@ h1 .w > span { display: inline-block; animation: bob 2.4s ease-in-out infinite; 
 .hero-actions .cta { font-size: clamp(20px, 3.4vw, 28px); padding: 18px 40px 16px; }
 .hero-actions .link { color: #FFE69A; }
 
-.jump { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
-.jump label { font: 800 14px GVUI, sans-serif; letter-spacing: .1em; color: #EBDDff; }
-.jump .slugbox { width: 220px; }
 
 /* ---------- how it works ---------- */
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 44px 0 0; padding: 0; list-style: none; counter-reset: s; }
@@ -182,12 +179,7 @@ footer { margin-top: 40px; text-align: center; font: 700 13px GVUI, sans-serif; 
     </div>
     <div class="hero-actions">
       <button class="cta" id="create" type="button">CREATE YOUR TEAM</button>
-      <button class="link" id="have" type="button" aria-expanded="false" aria-controls="jump">Already have a team?</button>
-      <form class="jump" id="jump" hidden>
-        <label for="jump-slug">GO TO</label>
-        <div class="slugbox"><span class="host"></span><input id="jump-slug" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-team"></div>
-        <button class="pill" type="submit">GO</button>
-      </form>
+      <button class="link" id="have" type="button" aria-haspopup="dialog">Already have a team?</button>
     </div>
   </section>
 
@@ -231,6 +223,22 @@ footer { margin-top: 40px; text-align: center; font: 700 13px GVUI, sans-serif; 
 
     <p class="msg" id="make-msg" role="alert"></p>
     <button class="cta" id="make-go" type="submit">BUILD MY MACHINE!</button>
+  </form>
+</div>
+
+<!-- go to an existing team -->
+<div class="overlay" id="find" role="dialog" aria-modal="true" aria-labelledby="find-title" hidden>
+  <form class="sheet" id="find-form" novalidate style="width:min(500px,100%)">
+    <button type="button" class="close" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <span class="ribbon">WELCOME BACK</span>
+    <h2 class="show" id="find-title">Find your team</h2>
+    <p class="lede">Enter your team name, the part of the address that comes after the slash.</p>
+    <div class="f"><label for="jump-slug">TEAM ADDRESS</label>
+      <div class="slugbox"><span class="host"></span><input id="jump-slug" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-team"></div>
+      <p class="hint" id="find-hint">Like <b>dream-team</b> in <span class="host-full"></span>dream-team</p></div>
+    <p class="msg" id="find-msg" role="alert"></p>
+    <button class="cta" id="find-go" type="submit">TAKE ME THERE!</button>
+    <p style="margin:12px 0 0;text-align:center"><button class="link" type="button" id="find-create">No team yet? Create one</button></p>
   </form>
 </div>
 
@@ -281,11 +289,30 @@ document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e
 addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.overlay:not([hidden])').forEach(close); });
 
 $('create').addEventListener('click', () => open('make', 'name'));
+/* ---------- find an existing team ---------- */
+document.querySelectorAll('.host-full').forEach(el => { el.textContent = HOST + '/'; });
 $('have').addEventListener('click', () => {
-  const j = $('jump'); j.hidden = !j.hidden; $('have').setAttribute('aria-expanded', String(!j.hidden)); if (!j.hidden) $('jump-slug').focus();
+  $('find-msg').textContent = '';
+  open('find', 'jump-slug');
+  setTimeout(() => { const i = $('jump-slug'), n = i.value.length; i.setSelectionRange(n, n); i.scrollLeft = i.scrollWidth; }, 40);   // cursor at the end
 });
-$('jump').addEventListener('submit', e => {
-  e.preventDefault(); const s = slugify($('jump-slug').value); if (s) location.href = '/' + s;
+$('jump-slug').addEventListener('input', () => { $('find-msg').textContent = ''; });
+$('find-create').addEventListener('click', () => {
+  close($('find'));
+  const s = slugify($('jump-slug').value.replace(/^.*\//, ''));
+  open('make', 'name'); if (s) { $('slug').value = s; slugTouched = true; checkSlug(); }
+});
+$('find-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const s = slugify($('jump-slug').value.trim().replace(/^.*\//, ''));   // a pasted full address works too
+  if (!s) { $('find-msg').textContent = 'Enter your team name first.'; $('jump-slug').focus(); return; }
+  const go = $('find-go'); go.disabled = true; go.textContent = 'LOOKING…';
+  try {
+    const r = await fetch('/' + s + '/api/team', { cache: 'no-store' });
+    if (r.ok) { location.href = '/' + s; return; }
+    $('find-msg').textContent = r.status === 404 ? 'There’s no team at ' + HOST + '/' + s + '. Check the spelling, or create it.' : 'Couldn’t check that address. Try again.';
+  } catch (err) { $('find-msg').textContent = 'Couldn’t reach the server. Check your connection and try again.'; }
+  finally { go.disabled = false; go.textContent = 'TAKE ME THERE!'; }
 });
 if (location.hash === '#create') open('make', 'name');
 

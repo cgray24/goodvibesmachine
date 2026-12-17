@@ -217,7 +217,19 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; border: 2px solid var(--ink); font: 800 11px GVUI, sans-serif; letter-spacing: .08em; }
 .badge.approved { background: #CFF5C8; } .badge.pending { background: #FFE69A; } .badge.rejected { background: #FFD3DD; }
 .empty { padding: 26px; text-align: center; font: 700 15px GVUI, sans-serif; color: var(--muted); }
+
+/* ---------- team badge (logo + name), from gv-team.js ---------- */
+.team-badge { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 3; pointer-events: none;
+  display: flex; align-items: center; gap: 10px; max-width: min(360px, calc(100vw - 32px)); padding: 6px 16px 6px 6px;
+  background: #fff; border: 4px solid var(--ink); border-radius: 999px; box-shadow: 0 6px 0 var(--ink); animation: pop .4s cubic-bezier(.2,1.4,.4,1); }
+.team-badge .logo { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ink); background: #fff;
+  display: grid; place-items: center; overflow: hidden; font: 900 22px GVCond, sans-serif; color: var(--violet); }
+.team-badge .logo img { width: 82%; height: 82%; object-fit: contain; }
+.team-badge b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 900 21px/1 GVCond, "Arial Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+@media (max-width: 520px) { .team-badge { left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); } .team-badge .logo { width: 38px; height: 38px; } .team-badge b { font-size: 18px; } }
 </style>
+<script src="/gv-team.js"></script>
 </head>
 <body>
 <canvas id="c" role="img" aria-label="A giant glass bin full of gumball buddies. Each buddy carries someone's good thought. Sweep through them to stir them up; tap one to read it."></canvas>
@@ -1968,6 +1980,17 @@ window.gm = {
   positions() { return balls.map(b => [Math.round(b.x), Math.round(b.y)]); },
   pointer(x, y, vx, vy) { ptr.x = x; ptr.y = y; ptr.vx = vx; ptr.vy = vy; ptr.over = true; },
 };
+</script>
+<script>
+// Team badge: the team's logo and name in the corner of the pile.
+(window.GV_TEAM || Promise.resolve(null)).then(team => {
+  if (!team) return;
+  const el = document.createElement('div'); el.className = 'team-badge'; el.setAttribute('aria-label', 'Team: ' + team.name);
+  const logo = document.createElement('span'); logo.className = 'logo';
+  if (team.logo) { const img = team.logo.cloneNode(); img.alt = ''; logo.appendChild(img); } else logo.textContent = team.name.trim().charAt(0).toUpperCase();
+  const name = document.createElement('b'); name.textContent = team.name;
+  el.append(logo, name); document.body.appendChild(el);
+}).catch(() => {});
 </script>
 </body>
 </html>

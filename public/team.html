@@ -727,7 +727,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
  * ================================================================== */
 const NOTE_KEY = 'tmsg-gumball-buddies-v1';
 const SCHEMA_KEY = 'tmsg-gumball-buddies-flavors-v1';
-const PIN_KEY = 'tmsg-admin-pin', SETTINGS_KEY = 'tmsg-admin-settings', AUTH_KEY = 'tmsg-admin-auth';
+const PIN_KEY = 'tmsg-admin-pin', SETTINGS_KEY = 'tmsg-admin-settings', AUTH_KEY = 'tmsg-admin-auth:' + (location.pathname.split('/')[1] || '');
 const SEEDS = [
   { id: 'seed-1', buddyId: 'speckles', text: 'My dog figured out how to open the treat jar and looked so proud of himself!' },
   { id: 'seed-2', buddyId: 'bubbles', text: 'The person ahead of me in the drive-thru paid for my morning coffee today.' },
@@ -750,8 +750,10 @@ function resolveBuddy(item) {
 }
 /* Shared pile: when the Good Vibes server serves this page (or ?api=<server address> points at one), thoughts
    live on the server, so every device and the wheel see them. Opened as a local file, they stay in this browser. */
-const API_BASE = params.get('api') ? params.get('api').replace(/\/+$/, '') : /^https?:$/.test(location.protocol) ? '' : null;
-const MODPIN_KEY = 'gvm-mod-pin';
+// Each team lives at /<slug> (machine) and /<slug>/wheel; its API is under /<slug>/api/.
+const TEAM_SLUG = ((location.pathname.match(/^\/([a-z0-9-]{3,32})(?:\/|$)/i) || [])[1] || '').toLowerCase();
+const API_BASE = params.get('api') ? params.get('api').replace(/\/+$/, '') : /^https?:$/.test(location.protocol) ? (TEAM_SLUG ? '/' + TEAM_SLUG : '') : null;
+const MODPIN_KEY = 'gvm-mod-pin:' + TEAM_SLUG;
 let REMOTE = false, remoteNotes = [], remotePolicy = 'auto';
 const modPin = () => { try { return sessionStorage.getItem(MODPIN_KEY) || ''; } catch (e) { return ''; } };
 async function api(path, opts = {}) {

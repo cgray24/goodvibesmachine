@@ -131,7 +131,7 @@ IDS.forEach((id, k) => {
  *  Notes: read from the input portal's storage, else the sample set
  * ================================================================== */
 const NOTE_KEY = 'tmsg-gumball-buddies-v1';
-const SEEN_KEY = 'gvw-seen-v1';
+const SEEN_KEY = 'gvw-seen-v1:' + (location.pathname.split('/')[1] || '');
 const SEEDS = [
   { id: 'seed-1', buddyId: 'speckles', text: 'My dog figured out how to open the treat jar and looked so proud of himself!' },
   { id: 'seed-2', buddyId: 'bubbles', text: 'The person ahead of me in the drive-thru paid for my morning coffee today.' },
@@ -173,7 +173,9 @@ if (params.get('notes')) {
 // Shared pile: when the Good Vibes server serves this page (or ?api=<server address> points at one), notes come
 // from its /api/notes and refresh every 15 s, so thoughts written on any device show up here. Opened as a local
 // file, the page reads this browser's storage as before.
-const API_BASE = params.get('api') ? params.get('api').replace(/\/+$/, '') : /^https?:$/.test(location.protocol) ? '' : null;
+// Each team lives at /<slug> (machine) and /<slug>/wheel; its API is under /<slug>/api/.
+const TEAM_SLUG = ((location.pathname.match(/^\/([a-z0-9-]{3,32})(?:\/|$)/i) || [])[1] || '').toLowerCase();
+const API_BASE = params.get('api') ? params.get('api').replace(/\/+$/, '') : /^https?:$/.test(location.protocol) ? (TEAM_SLUG ? '/' + TEAM_SLUG : '') : null;
 let REMOTE = false;
 function pullRemote() {
   return fetch(API_BASE + '/api/notes', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(a => {

@@ -1,1 +1,68 @@
-# goodvibesmachine
+# Good Vibes Machine
+
+Teams share good thoughts, carried by gumball buddies, and a game-show wheel picks one to read out.
+
+- `/` landing page (create a team)
+- `/<team-slug>` the machine: write a good thought
+- `/<team-slug>/wheel` the wheel: spin to read one
+
+Hosted on **Netlify** (static pages + one function), data in **Supabase** (Postgres).
+
+## How it fits together
+
+| Path | What |
+| --- | --- |
+| `public/` | The pages. `team.html` is the machine, `wheel.html` the wheel. |
+| `netlify/functions/api.mjs` | The API, served at `/api/*` and `/<slug>/api/*`. |
+| `netlify/lib/core.mjs` | The API's routes and word filter (no Netlify or Supabase code, so it is easy to test). |
+| `supabase/migrations/` | Tables and the `gv_*` database functions. |
+| `legacy/` | The original single-team Node server, kept for reference. |
+
+The browser never talks to Supabase. All tables have row level security on with no policies, so the public keys can do nothing. The function uses the service role key, which lives only in Netlify's environment variables, and calls the `gv_*` functions, which check the team's PIN (stored as a bcrypt hash) for every moderator action.
+
+## Setup
+
+### 1. Supabase
+1. Create a project at supabase.com.
+2. Open **SQL Editor**, paste the contents of `supabase/migrations/20261217000000_good_vibes.sql`, and run it. (Or with the Supabase CLI: `supabase link` then `supabase db push`.)
+3. In **Project Settings > API**, copy the **Project URL** and the **service_role** secret key.
+
+### 2. Netlify
+1. Add a new site from this GitHub repo. Netlify reads `netlify.toml`, so there is no build command to set.
+2. In **Site configuration > Environment variables**, add:
+   - `SUPABASE_URL` = the Project URL
+   - `SUPABASE_SERVICE_ROLE_KEY` = the service_role key (keep this secret; never put it in a page)
+3. Deploy. Check `https://<your-site>/api/health` returns `{"ok":true}`.
+
+Until the landing page lands, create a team with:
+
+```
+curl -X POST https://<your-site>/api/teams -H 'content-type: application/json' \
+  -d '{"name":"My Team","slug":"my-team","pin":"1234"}'
+```
+
+## API
+
+| Call | Who | What |
+| --- | --- | --- |
+| `GET /api/slug?slug=x` | anyone | Is that address free? |
+| `POST /api/teams` `{name, slug, pin, logoUrl?}` | anyone | Create a team. New teams start with 6 sample thoughts. |
+| `GET /<slug>/api/team` | anyone | `{slug, name, logoUrl, locked}` |
+| `GET /<slug>/api/notes` | anyone | Approved thoughts; waiting ones with text blank; rejected left out. With the PIN: everything. |
+| `POST /<slug>/api/notes` `{text, buddyId}` | anyone | 3 to 140 characters. Refused (423) when the team is locked. |
+| `PATCH /<slug>/api/notes/:id` `{status}` | moderator | `approved`, `pending` or `rejected` |
+| `DELETE /<slug>/api/notes/:id` | moderator | |
+| `GET` / `PUT /<slug>/api/settings` `{policy?, pin?, locked?, logoUrl?, name?}` | moderator | |
+
+Moderator calls send the PIN in the `x-mod-pin` header. Policies: `auto` publishes but holds what the filter flags, `pre` holds everything for review, `post` publishes everything. Rate limits: 12 posts a minute per address, 40 moderator calls a minute per address and team, 5 new teams a minute per address.
+
+## Tests
+
+The tests run the real API code against a local Postgres with the migration applied:
+
+```
+npm install
+psql "$DATABASE_URL" -f supabase/migrations/20261217000000_good_vibes.sql   # needs roles anon, authenticated, service_role
+DATABASE_URL=postgres://... npm test
+DATABASE_URL=postgres://... node tests/dev-server.mjs   # the site on http://localhost:8888
+```

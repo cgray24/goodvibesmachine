@@ -29,6 +29,7 @@
 <body>
 <canvas id="c" width="1080" height="1920" aria-label="Good Vibes Wheel. A game-show wheel of gumball buddies. Press Space, tap SPIN, or pull the wheel down to spin. The buddy you land on breaks out of its glass and reads you a good thought."></canvas>
 <div id="live" class="sr-only" aria-live="polite"></div>
+<script src="/gv-team.js"></script>
 <script>
 // Good Vibes Wheel: the output portal for the Gumball Buddies "Tell Me Something Good" page.
 // Spin the wheel, land on a buddy, its glass breaks and it hands you a good thought.
@@ -131,7 +132,7 @@ IDS.forEach((id, k) => {
  *  Notes: read from the input portal's storage, else the sample set
  * ================================================================== */
 const NOTE_KEY = 'tmsg-gumball-buddies-v1';
-const SEEN_KEY = 'gvw-seen-v1';
+const SEEN_KEY = 'gvw-seen-v1:' + (location.pathname.split('/')[1] || '');
 const SEEDS = [
   { id: 'seed-1', buddyId: 'speckles', text: 'My dog figured out how to open the treat jar and looked so proud of himself!' },
   { id: 'seed-2', buddyId: 'bubbles', text: 'The person ahead of me in the drive-thru paid for my morning coffee today.' },
@@ -173,7 +174,9 @@ if (params.get('notes')) {
 // Shared pile: when the Good Vibes server serves this page (or ?api=<server address> points at one), notes come
 // from its /api/notes and refresh every 15 s, so thoughts written on any device show up here. Opened as a local
 // file, the page reads this browser's storage as before.
-const API_BASE = params.get('api') ? params.get('api').replace(/\/+$/, '') : /^https?:$/.test(location.protocol) ? '' : null;
+// Each team lives at /<slug> (machine) and /<slug>/wheel; its API is under /<slug>/api/.
+const TEAM_SLUG = ((location.pathname.match(/^\/([a-z0-9-]{3,32})(?:\/|$)/i) || [])[1] || '').toLowerCase();
+const API_BASE = params.get('api') ? params.get('api').replace(/\/+$/, '') : /^https?:$/.test(location.protocol) ? (TEAM_SLUG ? '/' + TEAM_SLUG : '') : null;
 let REMOTE = false;
 function pullRemote() {
   return fetch(API_BASE + '/api/notes', { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(a => {
@@ -791,17 +794,36 @@ function drawBackground(t) {
   g.fillStyle = 'rgba(14,3,34,.25)'; g.beginPath(); g.rect(0, 0, W, H); g.arc(540, 980, 1080, 0, TAU); g.fill('evenodd');
   SPARKS.forEach(s => { const k = .5 + .5 * Math.sin(t * 2 + s.p); if (k > .25) sparkle(g, s.x, s.y, s.s * k, `rgba(255,230,160,${.35 + .5 * k})`); });
 }
+// The team this wheel belongs to (name on the ribbon, logo in a badge), once gv-team.js has loaded it.
+let TEAM = null;
+(window.GV_TEAM || Promise.resolve(null)).then(t => { TEAM = t; }).catch(() => {});
+function drawTeamBadge(img) {
+  const cx = 108, cy = 88, r = 66;
+  g.save();
+  g.fillStyle = INK; g.beginPath(); g.arc(cx, cy + 10, r, 0, TAU); g.fill();
+  g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fillStyle = '#FFFFFF'; g.fill();
+  g.save(); g.clip();
+  const k = Math.min((r * 1.5) / img.naturalWidth, (r * 1.5) / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+  g.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+  g.restore();
+  g.lineWidth = 8; g.strokeStyle = INK; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
+  g.lineWidth = 5; g.strokeStyle = GOLD; g.beginPath(); g.arc(cx, cy, r - 7, 0, TAU); g.stroke();
+  g.restore();
+}
 function drawTitle(t) {
   // ribbon
-  const rw = 620, ry = 66;
+  const rw = TEAM && TEAM.logo ? 540 : 620, ry = 66;
   g.save(); g.translate(540, ry);
   g.beginPath(); g.moveTo(-rw / 2 - 40, -4); g.lineTo(-rw / 2, -4); g.lineTo(-rw / 2, 52); g.lineTo(-rw / 2 - 40, 52); g.lineTo(-rw / 2 - 22, 24); g.closePath();
   g.moveTo(rw / 2 + 40, -4); g.lineTo(rw / 2, -4); g.lineTo(rw / 2, 52); g.lineTo(rw / 2 + 40, 52); g.lineTo(rw / 2 + 22, 24); g.closePath();
   g.fillStyle = '#B5163A'; g.fill(); g.strokeStyle = INK; g.lineWidth = 6; g.lineJoin = 'round'; g.stroke();
   rr(-rw / 2, -14, rw, 58, 8); g.fillStyle = '#FF3B6E'; g.fill(); g.stroke();
   g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(-rw / 2 + 10, -6, rw - 20, 6);
-  g.font = `800 31px ${F_UI}`; spacing(g, 5); g.textAlign = 'center'; g.fillStyle = '#FFFFFF'; g.fillText('TELL ME SOMETHING GOOD', 4, 26);
+  const label = TEAM ? TEAM.name.toUpperCase() : 'TELL ME SOMETHING GOOD';
+  spacing(g, 5); const ls = fitFont(g, label, 800, F_UI, 31, rw - 50, 16);
+  g.font = `800 ${ls}px ${F_UI}`; g.textAlign = 'center'; g.fillStyle = '#FFFFFF'; g.fillText(label, 4, 15 + ls * .36);
   spacing(g, 0); g.restore();
+  if (TEAM && TEAM.logo) drawTeamBadge(TEAM.logo);
   // GOOD VIBES, letters bob in sequence
   const text = 'GOOD VIBES', size = fitFont(g, text, 900, F_DISP, 128, 920, 60);
   g.font = `900 ${size}px ${F_DISP}`;

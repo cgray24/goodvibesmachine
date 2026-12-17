@@ -202,6 +202,18 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .mod-set label { display: flex; gap: 8px; align-items: center; }
 .mod-set select { font-size: 15px; padding: 8px 10px; }
 .mod-set input { width: 110px; font-size: 15px; padding: 8px 10px; letter-spacing: .2em; }
+.team-set { display: grid; grid-template-columns: auto 1fr auto; gap: 10px 12px; align-items: center; margin: 0 0 14px; padding: 12px 14px;
+  background: #fff; border: 4px solid var(--ink); border-radius: 18px; font: 700 14px GVUI, sans-serif; }
+.team-set > span { font: 800 12px GVUI, sans-serif; letter-spacing: .12em; color: var(--muted); }
+.team-set input { width: 100%; min-width: 0; font: 600 15px GVUI, sans-serif; padding: 8px 10px; border: 3px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); }
+.team-set .pill { padding: 8px 14px 7px; font-size: 12px; box-shadow: 0 4px 0 var(--ink); white-space: nowrap; }
+.team-set .entries { grid-column: 2 / 4; justify-self: start; }
+.entries[aria-pressed="true"] { background: #1E8A3A; }
+.entries[aria-pressed="false"] { background: var(--pink); }
+.team-set .help { grid-column: 1 / 4; margin: -2px 0 0; font: 600 13px/1.35 GVUI, sans-serif; color: var(--muted); }
+@media (max-width: 640px) { .team-set { grid-template-columns: 1fr auto; } .team-set > span { grid-column: 1 / 3; } .team-set .entries { grid-column: 1 / 3; } .team-set .help { grid-column: 1 / 3; } }
+.closed-note { margin: 0 0 12px; padding: 10px 14px; border: 4px solid var(--ink); border-radius: 16px; background: var(--pink); color: #fff;
+  font: 800 15px/1.35 GVUI, sans-serif; box-shadow: 0 5px 0 var(--ink); }
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .tabs .pill { background: #fff; color: var(--ink); }
 .tabs .pill[aria-selected="true"] { background: var(--ink); color: var(--gold); }
@@ -217,7 +229,19 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; border: 2px solid var(--ink); font: 800 11px GVUI, sans-serif; letter-spacing: .08em; }
 .badge.approved { background: #CFF5C8; } .badge.pending { background: #FFE69A; } .badge.rejected { background: #FFD3DD; }
 .empty { padding: 26px; text-align: center; font: 700 15px GVUI, sans-serif; color: var(--muted); }
+
+/* ---------- team badge (logo + name), from gv-team.js ---------- */
+.team-badge { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 3; pointer-events: none;
+  display: flex; align-items: center; gap: 10px; max-width: min(360px, calc(100vw - 32px)); padding: 6px 16px 6px 6px;
+  background: #fff; border: 4px solid var(--ink); border-radius: 999px; box-shadow: 0 6px 0 var(--ink); animation: pop .4s cubic-bezier(.2,1.4,.4,1); }
+.team-badge .logo { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--ink); background: #fff;
+  display: grid; place-items: center; overflow: hidden; font: 900 22px GVCond, sans-serif; color: var(--violet); }
+.team-badge .logo img { width: 82%; height: 82%; object-fit: contain; }
+.team-badge b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 900 21px/1 GVCond, "Arial Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+@media (max-width: 520px) { .team-badge { left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); } .team-badge .logo { width: 38px; height: 38px; } .team-badge b { font-size: 18px; } }
 </style>
+<script src="/gv-team.js"></script>
 </head>
 <body>
 <canvas id="c" role="img" aria-label="A giant glass bin full of gumball buddies. Each buddy carries someone's good thought. Sweep through them to stir them up; tap one to read it."></canvas>
@@ -231,6 +255,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
     <button type="button" class="close" id="menu-close" aria-label="Close and just see the pile"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <span class="ribbon">TELL ME SOMETHING GOOD</span>
     <h2 class="show" id="menu-title">Who’s carrying your good thought?</h2>
+    <p class="closed-note" id="closed-note" role="status" hidden>The machine is closed to new thoughts right now. You can still tap the gumballs to read the ones already in.</p>
     <div class="pick-head"><span>PICK A BUDDY</span><button type="button" class="surprise" id="surprise" role="radio" aria-checked="false">? SURPRISE ME</button></div>
     <div class="buddies" id="buddies" role="radiogroup" aria-label="Buddies"></div>
     <p class="vibe" id="vibe"></p>
@@ -279,7 +304,14 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
       </label>
       <label>New PIN <input id="new-pin" type="password" inputmode="numeric" maxlength="12" placeholder="••••"></label>
       <button class="pill" id="save-pin" type="button">SAVE PIN</button>
-      <button class="pill" id="lock-out" type="button" style="background:var(--pink)">LOCK</button>
+      <button class="pill" id="lock-out" type="button" style="background:var(--pink)">EXIT</button>
+    </div>
+    <div class="team-set" id="team-set" hidden>
+      <span>ENTRIES</span>
+      <button class="pill entries" id="entries" type="button" aria-pressed="true">OPEN: TAKING NEW THOUGHTS</button>
+      <p class="help" id="entries-help">Close entries to stop new thoughts. The pile and the wheel keep working.</p>
+      <span>NAME</span><input id="team-name" maxlength="60" autocomplete="off"><button class="pill" id="save-name" type="button">SAVE</button>
+      <span>LOGO</span><input id="team-logo" type="url" maxlength="500" placeholder="https://…/logo.png (blank for none)"><button class="pill" id="save-logo" type="button">SAVE</button>
     </div>
     <div class="tabs" role="tablist">
       <button class="pill" role="tab" data-tab="pending" aria-selected="true">WAITING</button>
@@ -727,7 +759,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
  * ================================================================== */
 const NOTE_KEY = 'tmsg-gumball-buddies-v1';
 const SCHEMA_KEY = 'tmsg-gumball-buddies-flavors-v1';
-const PIN_KEY = 'tmsg-admin-pin', SETTINGS_KEY = 'tmsg-admin-settings', AUTH_KEY = 'tmsg-admin-auth';
+const PIN_KEY = 'tmsg-admin-pin', SETTINGS_KEY = 'tmsg-admin-settings', AUTH_KEY = 'tmsg-admin-auth:' + (location.pathname.split('/')[1] || '');
 const SEEDS = [
   { id: 'seed-1', buddyId: 'speckles', text: 'My dog figured out how to open the treat jar and looked so proud of himself!' },
   { id: 'seed-2', buddyId: 'bubbles', text: 'The person ahead of me in the drive-thru paid for my morning coffee today.' },
@@ -750,8 +782,10 @@ function resolveBuddy(item) {
 }
 /* Shared pile: when the Good Vibes server serves this page (or ?api=<server address> points at one), thoughts
    live on the server, so every device and the wheel see them. Opened as a local file, they stay in this browser. */
-const API_BASE = params.get('api') ? params.get('api').replace(/\/+$/, '') : /^https?:$/.test(location.protocol) ? '' : null;
-const MODPIN_KEY = 'gvm-mod-pin';
+// Each team lives at /<slug> (machine) and /<slug>/wheel; its API is under /<slug>/api/.
+const TEAM_SLUG = ((location.pathname.match(/^\/([a-z0-9-]{3,32})(?:\/|$)/i) || [])[1] || '').toLowerCase();
+const API_BASE = params.get('api') ? params.get('api').replace(/\/+$/, '') : /^https?:$/.test(location.protocol) ? (TEAM_SLUG ? '/' + TEAM_SLUG : '') : null;
+const MODPIN_KEY = 'gvm-mod-pin:' + TEAM_SLUG;
 let REMOTE = false, remoteNotes = [], remotePolicy = 'auto';
 const modPin = () => { try { return sessionStorage.getItem(MODPIN_KEY) || ''; } catch (e) { return ''; } };
 async function api(path, opts = {}) {
@@ -1755,12 +1789,24 @@ function pick(id) {
 }
 function validate(keepMsg) {
   const t = $('text').value; $('count').textContent = `${t.length}/140`;
-  $('go').disabled = sending || !(choice && t.trim().length >= 3);
+  $('go').disabled = sending || ENTRIES_CLOSED || !(choice && t.trim().length >= 3);
   if (keepMsg !== true) $('msg').textContent = '';
 }
 // The menu slides over from the right. The pile stays live beside it on wide screens.
+// Closed teams (the moderator turned entries off) can't take new thoughts.
+let ENTRIES_CLOSED = false;
+function setClosed(on) {
+  ENTRIES_CLOSED = !!on; $('closed-note').hidden = !ENTRIES_CLOSED; validate(true);
+  if (!$('admin').hidden) syncEntriesBtn();
+}
+function checkClosed() {
+  if (API_BASE === null || !TEAM_SLUG) return;
+  fetch(API_BASE + '/api/team', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(t => { if (t) setClosed(t.locked); }).catch(() => {});
+}
+(window.GV_TEAM || Promise.resolve(null)).then(t => { if (t) setClosed(t.locked); }).catch(() => {});
 function openMenu(focus = true) {
   if (ride) return;
+  checkClosed();
   const m = $('menu'); m.classList.add('open'); m.inert = false;
   $('add').hidden = true; $('add').setAttribute('aria-expanded', 'true'); reader = null;
   if (focus) setTimeout(() => $('text').focus({ preventScroll: true }), 80);
@@ -1781,7 +1827,7 @@ $('form').addEventListener('submit', async e => {
   let note;
   sending = true; $('go').disabled = true; $('go').textContent = 'SENDING…';
   try { note = await addNote(text, buddy); }
-  catch (err) { $('msg').textContent = err.status ? err.message : 'Couldn’t reach the Good Vibes server. Check your connection and try again.'; return; }
+  catch (err) { if (err.status === 423) setClosed(true); $('msg').textContent = err.status ? err.message : 'Couldn’t reach the Good Vibes server. Check your connection and try again.'; return; }
   finally { sending = false; $('go').textContent = 'DISPENSE!'; validate(true); }
   $('text').value = ''; pick(null);
   newBall = null;
@@ -1892,7 +1938,7 @@ $('pin-form').addEventListener('submit', async e => {
   e.preventDefault();
   const tried = $('pin-input').value, fail = (m) => { $('pin-msg').textContent = m || 'That PIN didn’t match.'; sfx.boop(.6); };
   if (REMOTE) {                          // the server checks the PIN; the page keeps it for this tab only
-    try { sessionStorage.setItem(MODPIN_KEY, tried); const r = await api('/api/settings'); remotePolicy = r.policy; await pullRemote(); }
+    try { sessionStorage.setItem(MODPIN_KEY, tried); const r = await api('/api/settings'); remotePolicy = r.policy; remoteTeam = r; await pullRemote(); }
     catch (err) { try { sessionStorage.removeItem(MODPIN_KEY); } catch (x) {} fail(err.status === 401 ? '' : err.message); return; }
     try { sessionStorage.setItem(AUTH_KEY, '1'); } catch (err) {} $('pin').hidden = true; syncPile(); openAdmin(); return;
   }
@@ -1900,7 +1946,34 @@ $('pin-form').addEventListener('submit', async e => {
   if (tried === pin) { try { sessionStorage.setItem(AUTH_KEY, '1'); } catch (err) {} $('pin').hidden = true; openAdmin(); }
   else fail();
 });
-function openAdmin() { $('admin').hidden = false; $('policy').value = settings().policy; renderAdmin(); }
+let remoteTeam = null;   // { name, logoUrl, locked, policy } from /api/settings
+function syncEntriesBtn() {
+  const b = $('entries'); b.setAttribute('aria-pressed', String(!ENTRIES_CLOSED));
+  b.textContent = ENTRIES_CLOSED ? 'CLOSED: NOT TAKING NEW THOUGHTS' : 'OPEN: TAKING NEW THOUGHTS';
+}
+function fillTeamSet() {
+  if (!REMOTE || !remoteTeam) { $('team-set').hidden = true; return; }
+  $('team-set').hidden = false; setClosed(remoteTeam.locked); syncEntriesBtn();
+  $('team-name').value = remoteTeam.name || ''; $('team-logo').value = remoteTeam.logoUrl || '';
+}
+function openAdmin() {
+  $('admin').hidden = false; $('policy').value = settings().policy; renderAdmin(); fillTeamSet();
+  if (REMOTE) api('/api/settings').then(r => { remoteTeam = r; remotePolicy = r.policy; $('policy').value = r.policy; fillTeamSet(); }).catch(() => {});
+}
+async function saveTeam(patch, done) {
+  try { remoteTeam = await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }); fillTeamSet(); showToast(done); return true; }
+  catch (err) { showToast(err.message); return false; }
+}
+$('entries').addEventListener('click', () => saveTeam({ locked: !ENTRIES_CLOSED }, !ENTRIES_CLOSED ? 'Entries closed. No new thoughts until you open them again.' : 'Entries open. Bring on the good vibes!'));
+$('save-name').addEventListener('click', async () => {
+  const v = $('team-name').value.trim(); if (v.length < 2) { showToast('A team name is 2 to 60 characters.'); return; }
+  if (await saveTeam({ name: v }, 'Team name saved.')) updateBadge();
+});
+$('save-logo').addEventListener('click', async () => {
+  const v = $('team-logo').value.trim();
+  if (v && !/^https?:\/\/\S+$/i.test(v)) { showToast('The logo needs to be a link that starts with https://'); return; }
+  if (await saveTeam({ logoUrl: v || null }, v ? 'Logo saved.' : 'Logo removed.')) updateBadge();
+});
 $('policy').addEventListener('change', e => saveSettings({ policy: e.target.value }).then(() => showToast('Saved.')).catch(err => showToast(err.message)));
 $('save-pin').addEventListener('click', async () => {
   const v = $('new-pin').value.trim(); if (v.length < 4) { showToast('A PIN needs at least 4 characters.'); return; }
@@ -1912,7 +1985,7 @@ $('save-pin').addEventListener('click', async () => {
 });
 $('lock-out').addEventListener('click', () => {
   try { sessionStorage.removeItem(AUTH_KEY); sessionStorage.removeItem(MODPIN_KEY); } catch (e) {}
-  $('admin').hidden = true; showToast('Moderator station locked.');
+  remoteTeam = null; $('admin').hidden = true; showToast('Signed out of the moderator station.');
   if (REMOTE) pullRemote().then(syncPile).catch(() => {});
 });
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { modTab = b.dataset.tab; renderAdmin(); }));
@@ -1966,6 +2039,28 @@ window.gm = {
   positions() { return balls.map(b => [Math.round(b.x), Math.round(b.y)]); },
   pointer(x, y, vx, vy) { ptr.x = x; ptr.y = y; ptr.vx = vx; ptr.vy = vy; ptr.over = true; },
 };
+</script>
+<script>
+// Team badge: the team's logo and name in the corner of the pile.
+function renderBadge(team, img) {
+  let el = document.querySelector('.team-badge');
+  if (!el) { el = document.createElement('div'); el.className = 'team-badge'; document.body.appendChild(el); }
+  el.setAttribute('aria-label', 'Team: ' + team.name); el.textContent = '';
+  const logo = document.createElement('span'); logo.className = 'logo';
+  if (img) { const i = img.cloneNode(); i.alt = ''; logo.appendChild(i); } else logo.textContent = team.name.trim().charAt(0).toUpperCase();
+  const name = document.createElement('b'); name.textContent = team.name;
+  el.append(logo, name);
+  document.title = team.name + ' · Good Vibes Machine';
+}
+// After the moderator changes the name or logo.
+function updateBadge() {
+  if (!remoteTeam) return;
+  const t = remoteTeam;
+  if (!t.logoUrl) return renderBadge(t, null);
+  const img = new Image(); img.referrerPolicy = 'no-referrer';
+  img.onload = () => renderBadge(t, img); img.onerror = () => renderBadge(t, null); img.src = t.logoUrl;
+}
+(window.GV_TEAM || Promise.resolve(null)).then(team => { if (team) renderBadge(team, team.logo); }).catch(() => {});
 </script>
 </body>
 </html>

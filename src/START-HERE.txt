@@ -1,0 +1,43 @@
+GOOD VIBES: test server
+=======================
+
+Two web pages that share one pile of notes:
+  /        the Good Vibes Machine: write a good thought (input)
+  /wheel   the Good Vibes Wheel: spin to read one (output, for Korbyt screens)
+
+WHAT YOU NEED
+  Node.js 18 or later. There is nothing else to install: no npm install, no database.
+
+RUN IT
+  cd good-vibes-server
+  node server.mjs
+  (or: npm start)
+
+  Then open  http://<server>:8787        (input)
+        and  http://<server>:8787/wheel  (output)
+
+  Write a thought on one device. The wheel on another device picks it up within
+  about 15 seconds.
+
+SETTINGS (environment variables, all optional)
+  PORT       port to listen on (default 8787)
+  DATA_DIR   folder where notes are saved (default ./data). Put it somewhere that
+             survives restarts and redeploys.
+  MOD_PIN    moderator PIN for the first run (default 1234). Change it afterwards
+             in the menu under MODERATOR.
+
+  Example:  PORT=8080 DATA_DIR=/var/goodvibes MOD_PIN=4821 node server.mjs
+
+GOOD TO KNOW
+  - Run ONE copy of the server. Notes live in one file, so two copies would drift
+    apart.
+  - Anyone who can reach the URL can post. There is a word filter and rate limits,
+    but keep it on the internal network or behind sign-in.
+  - Behind a reverse proxy (nginx, IIS, a load balancer), just forward everything to
+    the port. HTTPS is fine.
+  - Korbyt: add a Web page/URL item pointing to  http://<server>:8787/wheel?auto=15
+    (?auto=15 spins by itself after 15 s idle).
+  - Health check: GET /api/health
+  - The README has full details.
+
+Questions: Matt Carbone, UX Design Manager

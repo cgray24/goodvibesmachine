@@ -25,13 +25,13 @@ The browser never talks to Supabase. All tables have row level security on with 
 ### 1. Supabase
 1. Create a project at supabase.com.
 2. Open **SQL Editor**, paste the contents of `supabase/migrations/20261217000000_good_vibes.sql`, and run it. (Or with the Supabase CLI: `supabase link` then `supabase db push`.)
-3. In **Project Settings > API**, copy the **Project URL** and the **service_role** secret key.
+3. In **Project Settings > API**, copy the **Project URL** and the **secret** key (`sb_secret_...`; older projects call it the service_role key). The publishable/anon key isn't needed.
 
 ### 2. Netlify
 1. Add a new site from this GitHub repo. Netlify reads `netlify.toml`, so there is no build command to set.
 2. In **Site configuration > Environment variables**, add:
    - `SUPABASE_URL` = the Project URL
-   - `SUPABASE_SERVICE_ROLE_KEY` = the service_role key (keep this secret; never put it in a page)
+   - `SUPABASE_SERVICE_ROLE_KEY` = the secret (service_role) key (keep this secret; never put it in a page)
 3. Deploy. Check `https://<your-site>/api/health` returns `{"ok":true}`.
 
 Then open your site, press **CREATE YOUR TEAM**, and you're live.

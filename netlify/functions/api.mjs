@@ -55,10 +55,26 @@ const storage = {
   },
 };
 
+// App admin sign-in with Supabase Auth, done here so the browser still never talks to Supabase.
+// A fresh client each time: signing in must not change the session of the shared database client.
+const authClient = () => createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY,
+  { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+const auth = {
+  async signIn(email, password) {
+    const { data, error } = await authClient().auth.signInWithPassword({ email, password });
+    if (error || !data?.session) return null;
+    return { token: data.session.access_token, email: String(data.user.email || '').toLowerCase(), expiresAt: data.session.expires_at * 1000 };
+  },
+  async user(token) {
+    const { data, error } = await authClient().auth.getUser(token);
+    return error || !data?.user?.email ? null : data.user.email.toLowerCase();
+  },
+};
+
 export default async (req, context) => {
   let conn;
   try { conn = db(); } catch (e) { console.error(e.message); return Response.json({ error: 'The server isn’t set up yet.' }, { status: 500 }); }
-  return handle(req, { db: conn, storage, ip: context.ip || '' });
+  return handle(req, { db: conn, storage, auth, ip: context.ip || '' });
 };
 
 export const config = { path: ['/api/*', '/:slug/api/*'] };

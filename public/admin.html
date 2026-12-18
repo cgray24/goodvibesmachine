@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2A1060">
+<title>App Admin · Good Vibes Machine</title>
+<link rel="preload" href="/fonts/GVDisplay.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/GVUI.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: 'GVDisplay'; font-weight: 900; font-display: swap; src: url(/fonts/GVDisplay.woff2) format('woff2'); }
+@font-face { font-family: 'GVCond'; font-weight: 900; font-display: swap; src: url(/fonts/GVCond.woff2) format('woff2'); }
+@font-face { font-family: 'GVUI'; font-weight: 100 900; font-display: swap; src: url(/fonts/GVUI.woff2) format('woff2'); }
+:root {
+  --ink: #1d0b36; --gold: #FFC531; --gold-d: #E08A00; --cream: #FFF6E5; --pink: #FF3B6E;
+  --purple: #2A1060; --violet: #4A2496; --muted: #6b5a8a; --ray: #3A1A80; --sand: #F6DDB4;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; background: var(--purple); color: var(--ink);
+  font-family: GVUI, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+body { overflow-x: hidden; background: transparent; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- stage ---------- */
+.rays { position: fixed; inset: -50vmax; z-index: -2; background: repeating-conic-gradient(from 0deg at 50% 50%, var(--purple) 0 7.5deg, var(--ray) 7.5deg 15deg);
+  animation: spin 160s linear infinite; }
+.vignette { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, transparent 0 46vmax, rgba(14,3,34,.28) 46vmax 58vmax, rgba(14,3,34,.5) 58vmax); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pop { from { transform: scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+
+/* ---------- cel pieces ---------- */
+.ribbon { display: inline-block; background: var(--pink); color: #fff; border: 4px solid var(--ink); border-radius: 9px;
+  padding: 4px 14px 3px; font: 800 13px/1.2 GVUI, sans-serif; letter-spacing: .2em; box-shadow: 0 4px 0 var(--ink); }
+.show { font-family: GVDisplay, "Arial Black", sans-serif; font-weight: 900; color: var(--gold);
+  -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; text-shadow: 0 .08em 0 var(--ink); }
+.cta { font: 900 22px/1 GVDisplay, "Arial Black", sans-serif; letter-spacing: .02em; color: #fff;
+  -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill;
+  background: linear-gradient(#FFC531 0 56%, #E08A00 56%); border: 5px solid var(--ink); border-radius: 999px;
+  padding: 15px 30px 13px; box-shadow: 0 8px 0 var(--ink), inset 0 5px 0 rgba(255,255,255,.5); transition: transform .08s, box-shadow .08s; }
+.cta:active { transform: translateY(6px); box-shadow: 0 2px 0 var(--ink), inset 0 5px 0 rgba(255,255,255,.5); }
+.cta:disabled { filter: saturate(.35) brightness(.92); cursor: not-allowed; transform: none; }
+.pill { border: 4px solid var(--ink); border-radius: 999px; background: var(--violet); color: #fff; padding: 9px 18px 8px;
+  font: 800 14px/1 GVUI, sans-serif; letter-spacing: .12em; box-shadow: 0 5px 0 var(--ink); text-decoration: none; display: inline-block; }
+.pill:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+.pill.pink { background: var(--pink); }
+.sheet { position: relative; background: var(--cream); border: 6px solid var(--ink); border-radius: 30px; box-shadow: 0 14px 0 var(--ink);
+  padding: 24px 28px 28px; animation: pop .35s cubic-bezier(.2,1.4,.4,1); }
+.input { width: 100%; padding: 12px 14px 11px; border: 4px solid var(--ink); border-radius: 16px; background: #fff;
+  font: 600 17px/1.2 GVUI, sans-serif; box-shadow: inset 0 4px 0 rgba(29,11,54,.07); }
+.input:focus { outline: none; box-shadow: inset 0 4px 0 rgba(29,11,54,.07), 0 0 0 4px var(--gold); }
+.lbl { display: block; margin: 0 0 6px 2px; font: 800 13px GVUI, sans-serif; letter-spacing: .14em; color: var(--muted); }
+.msg { min-height: 20px; margin: 4px 2px 12px; font: 700 14px/1.3 GVUI, sans-serif; color: #C42A55; }
+.msg.good { color: #1E8A3A; }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30;
+  max-width: calc(100vw - 24px); padding: 11px 20px 10px; background: var(--pink); color: #fff; border: 4px solid var(--ink); border-radius: 999px;
+  font: 800 15px/1.25 GVUI, sans-serif; box-shadow: 0 5px 0 var(--ink); text-align: center; }
+
+/* ---------- sign in ---------- */
+.signin { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
+.signin .sheet { width: min(460px, 100%); text-align: left; }
+.signin h1 { margin: 14px 0 6px; font-size: clamp(32px, 7vw, 42px); line-height: 1.05; }
+.signin .lede { margin: 0 0 18px; font: 700 15px/1.4 GVUI, sans-serif; color: var(--muted); }
+.signin .f { margin: 0 0 14px; }
+.signin .cta { width: 100%; margin-top: 4px; }
+
+/* ---------- console ---------- */
+.app { width: min(1180px, 100%); margin: 0 auto; padding: 22px 18px 60px; }
+.top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 0 0 22px; }
+.top h1 { margin: 0; font-size: clamp(32px, 5vw, 52px); line-height: 1; }
+.top .ribbon { transform: rotate(-3deg); }
+.who { margin-left: auto; display: flex; align-items: center; gap: 12px; font: 800 13px GVUI, sans-serif; letter-spacing: .08em; color: #EBDDff; }
+.nav { display: flex; gap: 6px; padding: 0 18px; border-bottom: 4px solid var(--ink); margin: 0 -28px 20px; }
+.nav button { position: relative; top: 4px; padding: 10px 22px 8px; background: var(--sand); border: 4px solid var(--ink); border-radius: 16px 16px 0 0;
+  font: 900 19px/1 GVCond, "Arial Narrow", sans-serif; letter-spacing: .06em; color: var(--muted); }
+.nav button[aria-selected="true"] { background: #fff; color: var(--ink); border-bottom-color: #fff; }
+.main.sheet { padding-top: 18px; }
+
+.tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 0 0 20px; }
+.tile { background: #fff; border: 4px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); padding: 12px 12px 10px; text-align: center; }
+.tile b { display: block; font: 900 clamp(26px, 3.4vw, 36px)/1 GVDisplay, "Arial Black", sans-serif; color: var(--violet); }
+.tile span { display: block; margin-top: 6px; font: 800 11px/1.2 GVUI, sans-serif; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; }
+.tile.hot b { color: #C42A55; }
+
+.tools { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 0 0 16px; }
+.tools .search { flex: 1 1 260px; }
+.tools select { padding: 11px 12px 10px; border: 4px solid var(--ink); border-radius: 16px; background: #fff; font: 700 15px GVUI, sans-serif; }
+.count { font: 800 13px GVUI, sans-serif; letter-spacing: .12em; color: var(--muted); margin: 0 0 10px 2px; }
+
+.teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); gap: 14px; }
+.team { min-width: 0; background: #fff; border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 6px 0 var(--ink); padding: 14px 16px 12px; display: grid; gap: 10px; }
+.team-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.logo { flex: none; width: 50px; height: 50px; border-radius: 50%; border: 4px solid var(--ink); background: var(--cream) center / 72% no-repeat;
+  display: grid; place-items: center; font: 900 22px GVDisplay, sans-serif; color: var(--violet); overflow: hidden; }
+.team-name { min-width: 0; }
+.team-name b { display: block; font: 900 21px/1.05 GVCond, "Arial Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-name a { display: block; font: 700 14px GVUI, sans-serif; color: var(--violet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.badge { padding: 3px 8px 2px; border: 3px solid var(--ink); border-radius: 999px; font: 800 11px/1.2 GVUI, sans-serif; letter-spacing: .1em; white-space: nowrap; }
+.badge.open { background: #4BD04B; } .badge.closed { background: var(--pink); color: #fff; } .badge.pol { background: var(--sand); }
+.nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; border-top: 3px dashed rgba(29,11,54,.25); border-bottom: 3px dashed rgba(29,11,54,.25); padding: 8px 0; }
+.nums div { text-align: center; min-width: 0; }
+.nums b { display: block; font: 900 20px/1 GVDisplay, sans-serif; }
+.nums span { display: block; margin-top: 3px; font: 800 10px GVUI, sans-serif; letter-spacing: .06em; color: var(--muted); white-space: nowrap; }
+.nums .warn b { color: #C42A55; }
+.when { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font: 700 13px GVUI, sans-serif; color: var(--muted); }
+.links { display: flex; gap: 8px; }
+.links a { font: 800 12px GVUI, sans-serif; letter-spacing: .1em; color: var(--violet); }
+.empty { padding: 30px 10px; text-align: center; font: 700 16px GVUI, sans-serif; color: var(--muted); }
+
+/* ---------- word filter ---------- */
+.help { margin: 0 0 16px; font: 600 15px/1.45 GVUI, sans-serif; color: var(--muted); max-width: 760px; }
+.help b { color: var(--ink); }
+.addrow { display: flex; gap: 10px; margin: 0 0 14px; }
+.addrow .input { flex: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; min-height: 60px; padding: 14px; background: #fff; border: 4px solid var(--ink); border-radius: 18px;
+  box-shadow: inset 0 4px 0 rgba(29,11,54,.07); margin: 0 0 14px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px 4px 12px; background: var(--cream); border: 3px solid var(--ink); border-radius: 999px;
+  font: 700 14px/1.2 GVUI, sans-serif; }
+.chip.new { background: #FFF0C2; }
+.chip button { width: 24px; height: 24px; border-radius: 50%; border: 0; background: var(--pink); color: #fff; font: 900 14px/1 GVUI, sans-serif; display: grid; place-items: center; padding: 0; }
+.chip button:active { transform: translateY(1px); }
+.savebar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.savebar .meta { font: 700 13px GVUI, sans-serif; color: var(--muted); }
+.tester { margin: 22px 0 0; padding: 16px; border: 3px dashed var(--ink); border-radius: 18px; background: #FFF8E8; }
+.tester .result { margin: 8px 2px 0; font: 800 14px GVUI, sans-serif; }
+.tester .result.ok { color: #1E8A3A; } .tester .result.bad { color: #C42A55; }
+
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) {
+  .app { padding: 14px 10px 50px; }
+  .sheet { padding: 18px 16px 22px; border-radius: 24px; }
+  .nav { margin: 0 -16px 16px; padding: 0 10px; }
+  .nav button { padding: 9px 14px 7px; font-size: 17px; }
+  .tiles { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .teams { grid-template-columns: 1fr; }
+  .who { width: 100%; margin-left: 0; justify-content: space-between; }
+  .addrow { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+<div class="rays" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+
+<!-- sign in -->
+<section class="signin" id="signin" hidden>
+  <form class="sheet" id="signin-form" novalidate>
+    <span class="ribbon">STAFF ONLY</span>
+    <h1 class="show">App Admin</h1>
+    <p class="lede">Settings for every team on the Good Vibes Machine. Sign in with your admin account.</p>
+    <div class="f"><label class="lbl" for="email">EMAIL</label><input class="input" id="email" type="email" autocomplete="username" required></div>
+    <div class="f"><label class="lbl" for="password">PASSWORD</label><input class="input" id="password" type="password" autocomplete="current-password" required></div>
+    <p class="msg" id="signin-msg" role="alert"></p>
+    <button class="cta" type="submit" id="signin-btn">SIGN IN</button>
+  </form>
+</section>
+
+<!-- console -->
+<div class="app" id="app" hidden>
+  <header class="top">
+    <span class="ribbon">STAFF ONLY</span>
+    <h1 class="show">App Admin</h1>
+    <div class="who"><span id="who"></span><button class="pill pink" id="signout" type="button">SIGN OUT</button></div>
+  </header>
+
+  <section class="main sheet">
+    <div class="nav" role="tablist" aria-label="Admin sections">
+      <button type="button" role="tab" id="tab-teams" aria-controls="p-teams" aria-selected="true" data-tab="teams">Teams</button>
+      <button type="button" role="tab" id="tab-words" aria-controls="p-words" aria-selected="false" data-tab="words" tabindex="-1">Word filter</button>
+    </div>
+
+    <div id="p-teams" role="tabpanel" aria-labelledby="tab-teams">
+      <div class="tiles" id="tiles"></div>
+      <div class="tools">
+        <div class="search"><label class="lbl" for="q">FIND A TEAM</label><input class="input" id="q" type="search" placeholder="Name or address" autocomplete="off"></div>
+        <div><label class="lbl" for="sort">SORT</label>
+          <select id="sort">
+            <option value="recent">Latest activity</option>
+            <option value="thoughts">Most thoughts</option>
+            <option value="week">Busiest this week</option>
+            <option value="waiting">Most waiting</option>
+            <option value="newest">Newest team</option>
+            <option value="name">Name A to Z</option>
+          </select></div>
+        <button class="pill" id="refresh" type="button">REFRESH</button>
+      </div>
+      <p class="count" id="count"></p>
+      <div class="teams" id="teams"></div>
+    </div>
+
+    <div id="p-words" role="tabpanel" aria-labelledby="tab-words" hidden>
+      <p class="help">New good thoughts that contain one of these words or phrases are <b>flagged</b>. On teams set to “publish but hold flagged” (the default), flagged thoughts wait for the moderator. Whole words only, and common swaps like <b>@</b> for a and <b>$</b> for s are caught. Links, email addresses, long numbers and repeated letters are always flagged. Changes apply to every team within a minute.</p>
+      <form class="addrow" id="add-form">
+        <label class="sr-only" for="word">Add a word or phrase</label>
+        <input class="input" id="word" placeholder="Add a word or phrase (commas for several)" autocomplete="off" maxlength="400">
+        <button class="pill" type="submit">ADD</button>
+      </form>
+      <div class="chips" id="chips" aria-live="polite"></div>
+      <div class="savebar">
+        <button class="cta" id="save-words" type="button" disabled>SAVE WORD LIST</button>
+        <span class="meta" id="words-meta"></span>
+      </div>
+      <div class="tester">
+        <label class="lbl" for="try">TRY A THOUGHT</label>
+        <input class="input" id="try" placeholder="Type a thought to see if the list above would flag it" autocomplete="off" maxlength="140">
+        <p class="result" id="try-result" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const TOKEN_KEY = 'gv-admin-token';
+const token = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } };
+const setToken = t => { try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch (e) {} };
+let toastTimer = 0;
+function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4200); }
+
+async function api(path, opts = {}) {
+  const headers = { 'content-type': 'application/json' };
+  if (token()) headers.authorization = 'Bearer ' + token();
+  const r = await fetch('/api/admin' + path, { cache: 'no-store', ...opts, headers });
+  let body = null; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const err = new Error((body && body.error) || 'Something went wrong. Try again.'); err.status = r.status;
+    if (path !== '/login' && (r.status === 401 || r.status === 403)) { setToken(''); showSignIn(err.message); }
+    throw err;
+  }
+  return body;
+}
+
+/* ---------- sign in / out ---------- */
+function showSignIn(msg) {
+  $('app').hidden = true; $('signin').hidden = false;
+  $('signin-msg').textContent = msg || '';
+  setTimeout(() => ($('email').value ? $('password') : $('email')).focus(), 30);
+}
+function showApp(email) {
+  $('signin').hidden = true; $('app').hidden = false; $('who').textContent = email;
+  loadTeams(); loadWords();
+}
+$('signin-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('email').value.trim(), password = $('password').value;
+  if (!email || !password) { $('signin-msg').textContent = 'Enter your email and password.'; return; }
+  $('signin-btn').disabled = true; $('signin-msg').textContent = '';
+  try {
+    const r = await api('/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    setToken(r.token); $('password').value = ''; showApp(r.email);
+  } catch (err) { $('signin-msg').textContent = err.message; $('password').select(); }
+  finally { $('signin-btn').disabled = false; }
+});
+$('signout').addEventListener('click', () => {
+  if (wordsDirty() && !confirm('You have unsaved word list changes. Sign out anyway?')) return;
+  setToken(''); words = []; savedWords = []; showSignIn('Signed out.');
+});
+
+/* ---------- tabs ---------- */
+const tabs = [...document.querySelectorAll('[data-tab]')];
+function showTab(name, focus) {
+  tabs.forEach(b => {
+    const on = b.dataset.tab === name;
+    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('p-' + b.dataset.tab).hidden = !on;
+    if (on && focus) b.focus();
+  });
+}
+tabs.forEach((b, i) => {
+  b.addEventListener('click', () => showTab(b.dataset.tab));
+  b.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault(); showTab(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length].dataset.tab, true);
+  });
+});
+
+/* ---------- teams ---------- */
+let TEAMS = [];
+const fmt = n => Number(n || 0).toLocaleString();
+function ago(iso) {
+  if (!iso) return '';
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (s < 90) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  if (s < 86400 * 45) { const d = Math.round(s / 86400); return d + (d === 1 ? ' day ago' : ' days ago'); }
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+const POLICY = { auto: 'HOLD FLAGGED', pre: 'HOLD ALL', post: 'PUBLISH ALL' };
+
+async function loadTeams() {
+  $('count').textContent = 'Loading teams…';
+  try {
+    const r = await api('/teams');
+    TEAMS = r.teams || [];
+    const t = r.totals || {};
+    const tiles = [['Teams', t.teams], ['Good thoughts', t.thoughts], ['This week', t.last7], ['Waiting for review', t.waiting, t.waiting > 0],
+                   ['Active teams this week', t.activeTeams], ['Closed to entries', t.closedTeams]];
+    $('tiles').replaceChildren(...tiles.map(([label, n, hot]) => {
+      const d = document.createElement('div'); d.className = 'tile' + (hot ? ' hot' : '');
+      const b = document.createElement('b'); b.textContent = fmt(n); const s = document.createElement('span'); s.textContent = label;
+      d.append(b, s); return d;
+    }));
+    renderTeams();
+  } catch (err) { if (err.status !== 401 && err.status !== 403) $('count').textContent = err.message; }
+}
+function renderTeams() {
+  const q = $('q').value.trim().toLowerCase(), sort = $('sort').value;
+  let list = TEAMS.filter(t => !q || t.name.toLowerCase().includes(q) || t.slug.includes(q));
+  const by = {
+    recent: (a, b) => Date.parse(b.lastThoughtAt || b.createdAt) - Date.parse(a.lastThoughtAt || a.createdAt),
+    thoughts: (a, b) => b.thoughts - a.thoughts, week: (a, b) => b.last7 - a.last7, waiting: (a, b) => b.waiting - a.waiting,
+    newest: (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt), name: (a, b) => a.name.localeCompare(b.name),
+  }[sort];
+  list = list.slice().sort(by);
+  $('count').textContent = list.length === TEAMS.length ? `${fmt(TEAMS.length)} ${TEAMS.length === 1 ? 'TEAM' : 'TEAMS'}` : `${fmt(list.length)} OF ${fmt(TEAMS.length)} TEAMS`;
+  if (!list.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = TEAMS.length ? 'No team matches that.' : 'No teams yet.'; $('teams').replaceChildren(e); return; }
+  $('teams').replaceChildren(...list.map(teamCard));
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function teamCard(t) {
+  const card = el('article', 'team');
+  const head = el('div', 'team-head');
+  const logo = el('div', 'logo');
+  if (t.logoUrl && /^https?:\/\//i.test(t.logoUrl)) {
+    const img = new Image(); img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = t.logoUrl;
+    img.style.cssText = 'width:72%;height:72%;object-fit:contain'; img.onerror = () => { img.remove(); logo.textContent = (t.name[0] || '?').toUpperCase(); };
+    logo.append(img);
+  } else logo.textContent = (t.name[0] || '?').toUpperCase();
+  const name = el('div', 'team-name'); name.append(el('b', '', t.name));
+  const a = el('a', '', '/' + t.slug); a.href = '/' + t.slug; a.target = '_blank'; a.rel = 'noopener'; name.append(a);
+  const badges = el('div', 'badges');
+  badges.append(el('span', 'badge ' + (t.locked ? 'closed' : 'open'), t.locked ? 'CLOSED' : 'OPEN'), el('span', 'badge pol', POLICY[t.policy] || t.policy));
+  name.append(badges); head.append(logo, name);
+  const nums = el('div', 'nums');
+  [['THOUGHTS', t.thoughts], ['LIVE', t.live], ['WAITING', t.waiting, t.waiting > 0], ['HIDDEN', t.hidden], ['7 DAYS', t.last7]].forEach(([k, v, warn]) => {
+    const d = el('div', warn ? 'warn' : ''); d.append(el('b', '', fmt(v)), el('span', '', k)); nums.append(d);
+  });
+  const when = el('div', 'when');
+  when.append(el('span', '', t.lastThoughtAt ? 'Last thought ' + ago(t.lastThoughtAt) : 'No thoughts yet'), el('span', '', 'Started ' + ago(t.createdAt)));
+  const links = el('div', 'links');
+  const m = el('a', '', 'MACHINE ↗'); m.href = '/' + t.slug; m.target = '_blank'; m.rel = 'noopener';
+  const w = el('a', '', 'WHEEL ↗'); w.href = '/' + t.slug + '/wheel'; w.target = '_blank'; w.rel = 'noopener';
+  links.append(m, w); when.append(links);
+  card.append(head, nums, when);
+  return card;
+}
+$('q').addEventListener('input', renderTeams);
+$('sort').addEventListener('change', renderTeams);
+$('refresh').addEventListener('click', loadTeams);
+
+/* ---------- word filter ---------- */
+let words = [], savedWords = [];
+const norm = w => w.trim().toLowerCase().replace(/\s+/g, ' ');
+const wordsDirty = () => JSON.stringify([...words].sort()) !== JSON.stringify([...savedWords].sort());
+async function loadWords() {
+  try {
+    const r = await api('/blocklist');
+    words = r.words.slice(); savedWords = r.words.slice(); renderWords(r);
+  } catch (err) { if (err.status !== 401 && err.status !== 403) $('words-meta').textContent = err.message; }
+}
+function renderWords(meta) {
+  const added = new Set(words.filter(w => !savedWords.includes(w)));
+  $('chips').replaceChildren(...words.slice().sort().map(w => {
+    const c = el('span', 'chip' + (added.has(w) ? ' new' : ''), w);
+    const x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + w);
+    x.addEventListener('click', () => { words = words.filter(v => v !== w); renderWords(); });
+    c.append(x); return c;
+  }));
+  if (!words.length) $('chips').append(el('span', 'meta', 'The list is empty. Only the link, email and number rules will flag thoughts.'));
+  const dirty = wordsDirty();
+  $('save-words').disabled = !dirty;
+  if (meta) $('words-meta').textContent = `${fmt(words.length)} words` + (meta.updatedAt ? ` · last saved ${ago(meta.updatedAt)}${meta.updatedBy ? ' by ' + meta.updatedBy : ''}` : '');
+  else $('words-meta').textContent = dirty ? 'Unsaved changes' : `${fmt(words.length)} words`;
+  tryThought();
+}
+$('add-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const fresh = $('word').value.split(',').map(norm).filter(Boolean);
+  const long = fresh.find(w => w.length > 40);
+  if (long) { toast('Keep each word or phrase to 40 characters or fewer.'); return; }
+  fresh.forEach(w => { if (!words.includes(w)) words.push(w); });
+  $('word').value = ''; renderWords();
+});
+$('save-words').addEventListener('click', async () => {
+  $('save-words').disabled = true;
+  try {
+    const r = await api('/blocklist', { method: 'PUT', body: JSON.stringify({ words }) });
+    words = r.words.slice(); savedWords = r.words.slice(); renderWords(r); toast('Word list saved. It applies to every team within a minute.');
+  } catch (err) { if (err.status !== 401 && err.status !== 403) toast(err.message); $('save-words').disabled = !wordsDirty(); }
+});
+addEventListener('beforeunload', e => { if (!$('app').hidden && wordsDirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+// Same rules as the server's filter (netlify/lib/core.mjs flagged()), for the "try a thought" box.
+function flagged(text, list) {
+  if (/https?:\/\/|www\./i.test(text) || /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text) || /(\d[\s-]?){9,}/.test(text) || /(.)\1{7,}/.test(text)) return 'a link, email, long number or repeated letters';
+  const lower = text.toLowerCase();
+  const n = lower.replace(/@/g, 'a').replace(/\$/g, 's').replace(/[!|1]/g, 'i').replace(/0/g, 'o').replace(/3/g, 'e').replace(/[*_#~]/g, '');
+  const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hit = list.find(w => w.includes(' ') ? lower.includes(w) || n.includes(w)
+    : new RegExp('\\b' + esc(w) + '\\b', 'i').test(lower) || new RegExp('\\b' + esc(w) + '\\b', 'i').test(n));
+  return hit ? '“' + hit + '”' : '';
+}
+function tryThought() {
+  const v = $('try').value.trim(), r = $('try-result');
+  if (!v) { r.textContent = ''; r.className = 'result'; return; }
+  const why = flagged(v, words);
+  r.textContent = why ? 'Flagged: matches ' + why + '.' : 'Not flagged. This one goes straight to the pile on most teams.';
+  r.className = 'result ' + (why ? 'bad' : 'ok');
+}
+$('try').addEventListener('input', tryThought);
+
+/* ---------- start ---------- */
+(async () => {
+  if (!token()) { showSignIn(); return; }
+  try { const r = await api('/me'); showApp(r.email); }
+  catch (err) { if (err.status !== 401 && err.status !== 403) showSignIn(err.message); }
+})();
+</script>
+</body>
+</html>

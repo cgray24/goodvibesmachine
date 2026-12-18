@@ -24,19 +24,30 @@
 //   GET    /:slug/api/memories/settings                           (moderator) { ...team, eoyPolicy }
 //   PUT    /:slug/api/memories/settings  { eoyPolicy: 'auto'|'pre' }  (moderator)
 // Moderator calls send the PIN in the x-mod-pin header.
+// App admin (the /admin page; Supabase Auth email + password, and the email must be in app_admins)
+//   POST   /api/admin/login  { email, password }  -> { token, email, expiresAt }
+//   GET    /api/admin/me                           -> { email }
+//   GET    /api/admin/teams                        -> { teams: [...], totals: {...} }
+//   GET    /api/admin/blocklist                    -> { words, updatedAt, updatedBy }
+//   PUT    /api/admin/blocklist  { words }         -> { words, ... }
+// Admin calls send the token as "Authorization: Bearer <token>".
 
 export const BUDDIES = ['speckles', 'bubbles', 'zest', 'breeze', 'pip', 'mallow'];
-// Same word filter as the pages.
+// The starting word filter. The live list is kept in the database (app_settings 'blocklist') and
+// edited on the /admin page; this one is the fallback, and the machine page keeps a copy for offline use.
 export const BLOCKLIST = ['hate', 'stupid', 'idiot', 'ugly', 'loser', 'dumb', 'shut up', 'die', 'kill', 'suck', 'sucks', 'trash', 'worst',
   'disgusting', 'fat', 'freak', 'jerk', 'moron', 'creep', 'bastard', 'damn', 'hell', 'crap', 'shit', 'fuck', 'ass', 'bitch', 'dick',
   'cock', 'pussy', 'slut', 'whore', 'drop dead', 'nobody likes you'];
 
-export function flagged(text) {
+export function flagged(text, words = BLOCKLIST) {
   if (/https?:\/\/|www\./i.test(text) || /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(text) || /(\d[\s-]?){9,}/.test(text) || /(.)\1{7,}/.test(text)) return true;
   const lower = text.toLowerCase();
   const norm = lower.replace(/@/g, 'a').replace(/\$/g, 's').replace(/[!|1]/g, 'i').replace(/0/g, 'o').replace(/3/g, 'e').replace(/[*_#~]/g, '');
-  return BLOCKLIST.some(w => w.includes(' ') ? lower.includes(w) || norm.includes(w)
-    : new RegExp('\\b' + w + '\\b', 'i').test(lower) || new RegExp('\\b' + w + '\\b', 'i').test(norm));
+  return words.some(w => {
+    if (w.includes(' ')) return lower.includes(w) || norm.includes(w);
+    const re = new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');   // admins can type anything
+    return re.test(lower) || re.test(norm);
+  });
 }
 
 const json = (status, body, headers = {}) => new Response(body === undefined ? null : JSON.stringify(body), {
@@ -87,7 +98,21 @@ export function photoProblem(type, bytes) {
 }
 const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n + 1);
 
-export async function handle(req, { db, storage, ip = '' }) {
+// The live word list, cached for a minute per server instance.
+let wordCache = null, wordCacheAt = 0;
+async function blocklist(db) {
+  if (wordCache && Date.now() - wordCacheAt < 60_000) return wordCache;
+  try {
+    const w = await db.rpc('gv_blocklist', {});
+    if (Array.isArray(w)) { wordCache = w.filter(x => typeof x === 'string' && x); wordCacheAt = Date.now(); }
+  } catch (e) { console.error('word list', e.message); }
+  return wordCache || BLOCKLIST;
+}
+export function forgetWordCache() { wordCache = null; }
+
+const bearer = req => (req.headers.get('authorization') || '').match(/^Bearer\s+(\S{10,4000})$/i)?.[1] || '';
+
+export async function handle(req, { db, storage, auth, ip = '' }) {
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');
   const method = req.method;
@@ -107,6 +132,45 @@ export async function handle(req, { db, storage, ip = '' }) {
         p_slug: String(b.slug ?? ''), p_name: String(b.name ?? ''), p_pin: String(b.pin ?? ''), p_logo_url: b.logoUrl ? String(b.logoUrl) : null,
       });
       return json(201, team);
+    }
+    /* ---------- app admin ---------- */
+    if (path.startsWith('/api/admin/')) {
+      if (!auth) return fail(500, 'Admin sign-in isn’t set up on this server.');
+      const sub = path.slice('/api/admin'.length);
+      if (sub === '/login' && method === 'POST') {
+        if (await limited('admin-login', 10)) return fail(429, 'Too many sign-in tries. Wait a minute.');
+        const b = await readBody(req);
+        const email = String(b.email ?? '').trim().toLowerCase(), password = String(b.password ?? '');
+        if (!email || !password) return fail(400, 'Enter your email and password.');
+        const s = await auth.signIn(email, password);
+        if (!s) return fail(401, 'That email and password didn’t match.');
+        await db.rpc('gv_admin_check', { p_email: s.email });
+        return json(200, { token: s.token, email: s.email, expiresAt: s.expiresAt });
+      }
+      if (await limited('admin', 120)) return fail(429, 'Slow down a little, then try again.');
+      const token = bearer(req);
+      const email = token ? await auth.user(token) : null;
+      if (!email) return fail(401, 'Please sign in again.');
+      await db.rpc('gv_admin_check', { p_email: email });
+      if (sub === '/me' && method === 'GET') return json(200, { email });
+      if (sub === '/teams' && method === 'GET') {
+        const teams = await db.rpc('gv_admin_teams', { p_email: email });
+        const sum = k => teams.reduce((n, t) => n + (t[k] || 0), 0);
+        const weekAgo = Date.now() - 7 * 864e5;
+        return json(200, { teams, totals: {
+          teams: teams.length, thoughts: sum('thoughts'), live: sum('live'), waiting: sum('waiting'), hidden: sum('hidden'), last7: sum('last7'),
+          activeTeams: teams.filter(t => t.lastThoughtAt && Date.parse(t.lastThoughtAt) > weekAgo).length,
+          closedTeams: teams.filter(t => t.locked).length,
+        } });
+      }
+      if (sub === '/blocklist' && method === 'GET') return json(200, await db.rpc('gv_admin_get_blocklist', { p_email: email }));
+      if (sub === '/blocklist' && method === 'PUT') {
+        const b = await readBody(req);
+        await db.rpc('gv_admin_set_blocklist', { p_email: email, p_words: Array.isArray(b.words) ? b.words : null });
+        forgetWordCache();
+        return json(200, await db.rpc('gv_admin_get_blocklist', { p_email: email }));
+      }
+      return fail(404, 'Not found.');
     }
     if (path.startsWith('/api/')) return fail(404, 'Not found.');
 
@@ -142,7 +206,7 @@ export async function handle(req, { db, storage, ip = '' }) {
       const text = String(b.text ?? '').replace(/\s+/g, ' ').trim(), buddyId = String(b.buddyId ?? '').toLowerCase();
       if (text.length < 3 || text.length > 140) return fail(400, 'A good thought is 3 to 140 characters.');
       if (!BUDDIES.includes(buddyId)) return fail(400, 'Pick a buddy to carry it.');
-      return json(201, await db.rpc('gv_add_note', { p_slug: slug, p_text: text, p_buddy: buddyId, p_flagged: flagged(text) }));
+      return json(201, await db.rpc('gv_add_note', { p_slug: slug, p_text: text, p_buddy: buddyId, p_flagged: flagged(text, await blocklist(db)) }));
     }
     if (sub === '/logo' && method === 'POST') {
       if (await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
@@ -175,7 +239,7 @@ export async function handle(req, { db, storage, ip = '' }) {
         const body = String(b.body ?? '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
         if (!title) return fail(400, 'Give your note a title.');
         if (body.length < 3 || body.length > 600) return fail(400, 'A note is 3 to 600 characters.');
-        return json(201, await db.rpc('gv_add_memory', { p_slug: slug, p_flagged: flagged([title, body, author].join(' \n ')),
+        return json(201, await db.rpc('gv_add_memory', { p_slug: slug, p_flagged: flagged([title, body, author].join(' \n '), await blocklist(db)),
           p: { kind: 'note', title, body, author } }));
       }
       if (Number(req.headers.get('content-length') || 0) > PHOTO_MAX + 64 * 1024) return fail(413, 'That photo is too big. Try a smaller one.');
@@ -197,7 +261,7 @@ export async function handle(req, { db, storage, ip = '' }) {
         up[name] = { path, url: await storage.upload(path, bytes, t, 'memories') };
       }
       try {
-        return json(201, await db.rpc('gv_add_memory', { p_slug: slug, p_flagged: flagged([title, people, author].join(' \n ')), p: {
+        return json(201, await db.rpc('gv_add_memory', { p_slug: slug, p_flagged: flagged([title, people, author].join(' \n '), await blocklist(db)), p: {
           kind: 'photo', title, people, author, width: dim(form.get('width')), height: dim(form.get('height')),
           photoUrl: up.photo.url, photoPath: up.photo.path, thumbUrl: up.thumb?.url || null, thumbPath: up.thumb?.path || null } }));
       } catch (e) {

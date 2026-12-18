@@ -15,6 +15,14 @@
 //   GET    /:slug/api/settings                                    (moderator; also how a page checks a PIN)
 //   PUT    /:slug/api/settings  { policy?, pin?, locked?, logoUrl?, name? }   (moderator)
 //   POST   /:slug/api/logo   raw image bytes, content-type image/png|jpeg|webp|svg+xml, up to 2 MB (moderator)
+// Good Vibes All Year Long (the page at /:slug/eoy)
+//   GET    /:slug/api/memories               what's on the table, oldest first (a PIN shows waiting and hidden ones too)
+//   POST   /:slug/api/memories  note: JSON { kind: 'note', title, body, author? }
+//                               photo: multipart form { kind: 'photo', title?, people?, width?, height?, photo, thumb? }
+//   PATCH  /:slug/api/memories/:id  { status }                    (moderator)
+//   DELETE /:slug/api/memories/:id                                (moderator)
+//   GET    /:slug/api/memories/settings                           (moderator) { ...team, eoyPolicy }
+//   PUT    /:slug/api/memories/settings  { eoyPolicy: 'auto'|'pre' }  (moderator)
 // Moderator calls send the PIN in the x-mod-pin header.
 // App admin (the /admin page; Supabase Auth email + password, and the email must be in app_admins)
 //   POST   /api/admin/login  { email, password }  -> { token, email, expiresAt }
@@ -74,6 +82,21 @@ export function logoProblem(type, bytes) {
   }
   return null;
 }
+
+// Photos for the year-long table: JPG, PNG or WebP. The page shrinks them before sending,
+// so 4 MB for photo + thumbnail together is plenty and stays under Netlify's request limit.
+export const PHOTO_MAX = 4 * 1024 * 1024;
+const PHOTO_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+export function photoProblem(type, bytes) {
+  const b = bytes, starts = (...sig) => sig.every((v, i) => b[i] === v);
+  if (!PHOTO_TYPES[type]) return 'The photo needs to be a JPG, PNG or WebP image.';
+  if (!b.length) return 'That file is empty.';
+  if (type === 'image/png' && !starts(0x89, 0x50, 0x4e, 0x47)) return 'That file isn’t a PNG image.';
+  if (type === 'image/jpeg' && !starts(0xff, 0xd8, 0xff)) return 'That file isn’t a JPG image.';
+  if (type === 'image/webp' && !(starts(0x52, 0x49, 0x46, 0x46) && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50)) return 'That file isn’t a WebP image.';
+  return null;
+}
+const clip = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n + 1);
 
 // The live word list, cached for a minute per server instance.
 let wordCache = null, wordCacheAt = 0;
@@ -157,6 +180,7 @@ export async function handle(req, { db, storage, auth, ip = '' }) {
     const slug = m[1].toLowerCase(), sub = m[2];
     const pin = req.headers.get('x-mod-pin') || '';
     const noteId = sub.match(/^\/notes\/([\w.-]{1,80})$/)?.[1];
+    const memId = sub === '/memories/settings' ? null : sub.match(/^\/memories\/([\w.-]{1,80})$/)?.[1];
     // Every PIN try goes through here first: wrong PINs are counted per team, and 10 within an
     // hour lock the moderator station for an hour (see gv_mod_attempt). null means the PIN is good.
     const modGate = async () => {
@@ -200,6 +224,72 @@ export async function handle(req, { db, storage, auth, ip = '' }) {
       try { await storage.removeOthers(slug, path); } catch (e) { console.error('old logo cleanup', e); }
       return json(200, team);
     }
+    /* ---------- Good Vibes All Year Long ---------- */
+    if (sub === '/memories' && method === 'GET') {
+      if (pin && await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
+      if (pin) { const no = await modGate(); if (no) return no; }
+      return json(200, await db.rpc('gv_list_memories', { p_slug: slug, p_pin: pin || null }));
+    }
+    if (sub === '/memories' && method === 'POST') {
+      if (await limited('mem', 10)) return fail(429, 'Slow down a little, then try again.');
+      const type = (req.headers.get('content-type') || '').toLowerCase();
+      if (!type.startsWith('multipart/form-data')) {                         // a note
+        const b = await readBody(req);
+        const title = clip(b.title, 80), author = clip(b.author, 60);
+        const body = String(b.body ?? '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+        if (!title) return fail(400, 'Give your note a title.');
+        if (body.length < 3 || body.length > 600) return fail(400, 'A note is 3 to 600 characters.');
+        return json(201, await db.rpc('gv_add_memory', { p_slug: slug, p_flagged: flagged([title, body, author].join(' \n '), await blocklist(db)),
+          p: { kind: 'note', title, body, author } }));
+      }
+      if (Number(req.headers.get('content-length') || 0) > PHOTO_MAX + 64 * 1024) return fail(413, 'That photo is too big. Try a smaller one.');
+      await db.rpc('gv_get_team', { p_slug: slug });                           // 404 before taking the file
+      if (!storage) return fail(500, 'Photo uploads aren’t set up on this server.');
+      let form; try { form = await req.formData(); } catch { return fail(400, 'That photo didn’t come through. Try again.'); }
+      const photo = form.get('photo'), thumb = form.get('thumb');
+      if (!photo || typeof photo === 'string') return fail(400, 'Pick a photo to add.');
+      const files = [['photo', photo]]; if (thumb && typeof thumb !== 'string') files.push(['thumb', thumb]);
+      if (files.reduce((n, [, f]) => n + f.size, 0) > PHOTO_MAX) return fail(413, 'That photo is too big. Try a smaller one.');
+      const title = clip(form.get('title'), 80), people = clip(form.get('people'), 120), author = clip(form.get('author'), 60);
+      if (title.length > 80 || people.length > 120 || author.length > 60) return fail(400, 'One of the fields is too long.');
+      const dim = (v) => { const n = Math.round(Number(v)); return n >= 1 && n <= 20000 ? n : null; };
+      const up = {}, stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      for (const [name, f] of files) {
+        const t = (f.type || '').toLowerCase(), bytes = new Uint8Array(await f.arrayBuffer());
+        const problem = photoProblem(t, bytes); if (problem) return fail(400, problem);
+        const path = `${slug}/${stamp}${name === 'thumb' ? '-thumb' : ''}.${PHOTO_TYPES[t]}`;
+        up[name] = { path, url: await storage.upload(path, bytes, t, 'memories') };
+      }
+      try {
+        return json(201, await db.rpc('gv_add_memory', { p_slug: slug, p_flagged: flagged([title, people, author].join(' \n '), await blocklist(db)), p: {
+          kind: 'photo', title, people, author, width: dim(form.get('width')), height: dim(form.get('height')),
+          photoUrl: up.photo.url, photoPath: up.photo.path, thumbUrl: up.thumb?.url || null, thumbPath: up.thumb?.path || null } }));
+      } catch (e) {
+        try { await storage.remove(Object.values(up).map(u => u.path), 'memories'); } catch (x) { console.error('photo cleanup', x); }
+        throw e;
+      }
+    }
+    if (sub === '/memories/settings' || memId) {
+      if (await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
+      const no = await modGate(); if (no) return no;
+      if (sub === '/memories/settings' && method === 'GET') return json(200, await db.rpc('gv_memory_settings', { p_slug: slug, p_pin: pin }));
+      if (sub === '/memories/settings' && method === 'PUT') {
+        const b = await readBody(req), patch = {};
+        if (b.eoyPolicy !== undefined) patch.eoyPolicy = b.eoyPolicy;
+        return json(200, await db.rpc('gv_update_memory_settings', { p_slug: slug, p_pin: pin, p_patch: patch }));
+      }
+      if (memId && method === 'PATCH') {
+        const b = await readBody(req);
+        return json(200, await db.rpc('gv_set_memory_status', { p_slug: slug, p_pin: pin, p_id: memId, p_status: String(b.status ?? '') }));
+      }
+      if (memId && method === 'DELETE') {
+        const r = await db.rpc('gv_delete_memory', { p_slug: slug, p_pin: pin, p_id: memId });
+        if (r?.paths?.length && storage?.remove) { try { await storage.remove(r.paths, 'memories'); } catch (e) { console.error('photo cleanup', e); } }
+        return json(204);
+      }
+      return fail(404, 'Not found.');
+    }
+
     if (sub === '/settings' || noteId) {
       if (await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
       const no = await modGate(); if (no) return no;

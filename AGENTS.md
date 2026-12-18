@@ -8,6 +8,7 @@ A team social game for sharing good news. Each team gets its own machine:
 
 - **The machine** (`/<team>`): teammates pick a gumball **buddy** and write a short good thought (3 to 140 characters). After DISPENSE, a ride animation follows the gumball through the machine into **the pile**, where anyone can tap a gumball to read it.
 - **The wheel** (`/<team>/wheel`): a game-show wheel of buddies for a TV or meeting. Spin it, the buddy you land on breaks out of its glass and reads a thought. **+ ADD** (top right) opens "Add a Good Thought" with a QR code to the team's pile so people in the room can add one from their phone. Each screen cycles through every thought before repeating (kept per screen in localStorage); this is intended.
+- **Good Vibes All Year Long** (`/<team>/eoy`): a holiday version of the show. Teammates add a **photo** (optional title, optional "who's in the photo") or a **note** (title, note, optional "submitted by"). A new memory pops up big, then zooms down onto **the table** (plaid tablecloth, snow, string of lights, holly). Everything is laid out to fit on the table at once (`computeLayout`), so items get small as the table fills; they only need to be tappable. Tapping one opens a close-up: photos as a polaroid (title on top, who's in it at the bottom, handwritten), notes on lined paper. **PLAY** (top left) lifts each memory off the table in turn, holds it (7 s for photos, longer for long notes), puts it back and moves on; it asks for full screen (skip with `?nofs=1`). **+ ADD** (top right) is the "Share a Memory" QR sheet. The gear (bottom right) opens a separate moderator station with the team PIN: WAITING/LIVE/HIDDEN plus one setting, add right away (`auto`, the filter still holds flagged ones) or hold for approval (`pre`). `window.eoy` is a test hook (`state`, `open(i)`, `close`, `play`, `stop`).
 - **The landing page** (`/`): "Create your team" and "Already have a team?".
 - **App admin** (`/admin`, not linked anywhere): for the people who run the whole app. Supabase Auth email + password; only emails in `app_admins` get in. Tabs: **Teams** (totals and every team with its numbers, search and sort) and **Word filter** (edit the list every team uses, with a "try a thought" box). More admin features will land here.
 
@@ -35,9 +36,11 @@ public/                  static site (Netlify publish dir)
   admin.html             app admin (served at /admin): sign in, teams + stats, word filter
   team.html              the machine (served at /:slug)
   wheel.html             the wheel (served at /:slug/wheel)
+  eoy.html               Good Vibes All Year Long (served at /:slug/eoy); plain HTML/CSS/DOM, no canvas art
   qrcode.js              QR code generator (qrcode-generator 2.0.4, MIT, Kazuhiko Arase) used by the wheel's + ADD sheet
   gv-team.js             shared by machine + wheel: loads the team, tab title, logo, "No team here" card
-  fonts/                 GVDisplay, GVCond, GVUI (woff2; also embedded as base64 in team.html and wheel.html)
+  fonts/                 GVDisplay, GVCond, GVUI (woff2; also embedded as base64 in team.html and wheel.html);
+                         Caveat-500/700 = GVHand, the handwriting on eoy.html (SIL OFL, Caveat-OFL.txt)
 netlify/functions/api.mjs  the only server code: Supabase client, Storage adapter, routes /api/* and /:slug/api/*
 netlify/lib/core.mjs     all API logic, no Netlify/Supabase imports (so it is testable)
 supabase/migrations/     tables, RLS, gv_* SQL functions
@@ -53,6 +56,7 @@ netlify.toml             publish dir, function dir, /:slug and /:slug/wheel rewr
 - The function uses the **secret / service_role key** (`SUPABASE_SERVICE_ROLE_KEY`) and calls only `gv_*` functions, which are `security definer` and granted to `service_role` only.
 - Every moderator action re-checks the PIN **inside the database** (`gv_team_for_mod`). Pages send it in the `x-mod-pin` header and keep it in sessionStorage for that tab only.
 - Rate limits (table `rate_hits`): 12 posts/min per IP, 40 moderator calls/min per IP and team, 5 team creations/min per IP, 60 slug checks/min.
+- Year-long photos (`POST /:slug/api/memories`, multipart): the page shrinks each photo to 1800 px plus a 480 px thumbnail (JPEG) before sending; the server accepts JPG/PNG/WebP up to 4 MB together, checks magic bytes, stores them at `memories/<slug>/<stamp>.jpg` (+ `-thumb`) in a public bucket created on first upload, and removes them if the insert fails or the memory is deleted. 10 posts/min per IP, 500 memories per team.
 - **Moderator lockout:** every PIN try goes through `gv_mod_attempt` first (in `core.mjs`, `modGate`). 10 wrong PINs for a team within an hour, from any address, lock that team's moderator station for an hour, even with the right PIN (403). Visitors, the pile and the wheel keep working. A tab whose kept PIN gets a 401/403 signs itself out. Unlock early with the SQL in README.
 - Logo uploads: PIN checked before the body is read; PNG/JPG/WebP/SVG ≤ 2 MB; magic bytes verified; SVGs with scripts, event handlers or embeds refused. Stored at `logos/<slug>/logo-<time>.<ext>` in a public bucket the function creates on first upload; older files for the team are deleted.
 - **App admin auth:** the page posts email + password to `/api/admin/login`; the function signs in with Supabase Auth on a fresh client (never the shared database client, so its service-role session is untouched) and returns the access token. The page keeps it in sessionStorage and sends `Authorization: Bearer`. Every admin call re-verifies the token with Supabase (`auth.getUser`) and the email against `app_admins` (`gv_admin_check`, also inside each `gv_admin_*` function). `handle()` takes an `auth` adapter (`signIn`, `user`) so tests and `dev-server.mjs` use a fake.
@@ -92,5 +96,6 @@ See the table in README.md. Pages call `API_BASE + '/api/...'` where `API_BASE =
 - 2026-12-17: Moderator station split into Thoughts / Settings tabs; Sound + gear moved bottom-left; team badge top center; add-thought panel trimmed so it doesn't scroll.
 - 2026-12-17: Gear moved to bottom-right on the machine (Sound stays bottom-left). Wheel got a + ADD button with a QR sheet to the team's pile.
 - 2026-12-17: Wheel stage background fills any screen size; the wheel itself stays a centered 9:16 canvas.
+- 2026-12-18: Added Good Vibes All Year Long (`/:slug/eoy`): photos and notes on a Christmas table, close-ups, play mode, QR sheet, its own add-right-away / hold-for-approval setting (`teams.eoy_policy`). Not linked from the other pages yet.
 - 2026-12-18: Moderator lockout after 10 wrong PINs (1 hour). PIN length stays 4 to 12 for now; more hardening (CSP, longer PINs) maybe after the trial.
 - 2026-12-18: Added `/admin` for app admins (Supabase Auth, allowlist in `app_admins`): team list with stats and the word filter, now stored in the database.

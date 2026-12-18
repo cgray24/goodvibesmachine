@@ -19,33 +19,39 @@ function db() {
   };
 }
 
-// Team logos live in a public Supabase Storage bucket, one folder per team. The bucket is
-// created the first time someone uploads, so there's nothing to set up by hand.
-const BUCKET = 'logos';
-let bucketReady = null;
-function ensureBucket() {
-  bucketReady ||= (async () => {
-    const { error } = await client.storage.getBucket(BUCKET);
+// Team logos and year-long photos live in public Supabase Storage buckets, one folder per team.
+// Each bucket is created the first time someone uploads, so there's nothing to set up by hand.
+const BUCKETS = {
+  logos: { public: true, fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'] },
+  memories: { public: true, fileSizeLimit: 4 * 1024 * 1024, allowedMimeTypes: ['image/png', 'image/jpeg', 'image/webp'] },
+};
+const bucketReady = {};
+function ensureBucket(name) {
+  bucketReady[name] ||= (async () => {
+    const { error } = await client.storage.getBucket(name);
     if (!error) return;
-    const made = await client.storage.createBucket(BUCKET, {
-      public: true, fileSizeLimit: 2 * 1024 * 1024, allowedMimeTypes: ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'],
-    });
+    const made = await client.storage.createBucket(name, BUCKETS[name]);
     if (made.error && !/exist/i.test(made.error.message)) throw new Error(made.error.message);
-  })().catch(e => { bucketReady = null; throw e; });
-  return bucketReady;
+  })().catch(e => { bucketReady[name] = null; throw e; });
+  return bucketReady[name];
 }
 const storage = {
-  async upload(path, bytes, contentType) {
-    await ensureBucket();
-    const { error } = await client.storage.from(BUCKET).upload(path, bytes, { contentType, upsert: true, cacheControl: '31536000' });
+  async upload(path, bytes, contentType, bucket = 'logos') {
+    await ensureBucket(bucket);
+    const { error } = await client.storage.from(bucket).upload(path, bytes, { contentType, upsert: true, cacheControl: '31536000' });
     if (error) throw new Error(error.message);
-    return client.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    return client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+  },
+  async remove(paths, bucket = 'logos') {
+    if (!paths.length) return;
+    const r = await client.storage.from(bucket).remove(paths);
+    if (r.error) throw new Error(r.error.message);
   },
   async removeOthers(folder, keep) {
-    const { data, error } = await client.storage.from(BUCKET).list(folder, { limit: 100 });
+    const { data, error } = await client.storage.from('logos').list(folder, { limit: 100 });
     if (error) throw new Error(error.message);
     const old = (data || []).map(f => folder + '/' + f.name).filter(p => p !== keep);
-    if (old.length) { const r = await client.storage.from(BUCKET).remove(old); if (r.error) throw new Error(r.error.message); }
+    if (old.length) { const r = await client.storage.from('logos').remove(old); if (r.error) throw new Error(r.error.message); }
   },
 };
 

@@ -135,8 +135,9 @@ h1 .snowtop { position: absolute; left: -.07em; width: calc(100% + .1em); top: -
 .item.withnote .pol { font-size: .8em; }
 .item .stick { position: absolute; left: .6em; top: .27em; width: .43em; height: .47em; padding: .08em .05em .04em; text-align: left;
   background: var(--paper, #FFF1A8); border: max(1.5px, .014em) solid var(--ink); border-radius: .015em;
-  box-shadow: .012em .035em 0 rgba(29,11,54,.6); transform: rotate(7deg); overflow: hidden; }
-.item .stick::before { content: ''; position: absolute; left: 50%; top: -.02em; width: .2em; height: .06em; transform: translateX(-50%) rotate(-5deg);
+  box-shadow: .012em .035em 0 rgba(29,11,54,.6); transform: rotate(7deg); }
+/* tape straddles the top edge, centered, like the notes' tape */
+.item .stick::before { content: ''; position: absolute; left: 50%; top: -.035em; width: .2em; height: .065em; transform: translateX(-50%) rotate(-4deg);
   background: rgba(255,226,140,.85); border: max(1px, .006em) solid rgba(29,11,54,.5); }
 .item .stick .bd { display: block; font: 600 .06em/1.25 var(--hand); color: #3b2c55; max-height: 6.4em; overflow: hidden; white-space: pre-line; }
 
@@ -228,16 +229,19 @@ textarea.input.short-note { min-height: 84px; }
 
 /* close-up of a photo with a note: the sticky overlaps the polaroid's edge (under it on narrow screens) */
 .big.combo { display: flex; align-items: center; }
-.bigstick { position: relative; z-index: 1; flex: none; width: var(--nw, 320px); max-height: 72vh; overflow: auto; margin-left: calc(var(--nw, 320px) * -.14);
+.bigstick { position: relative; z-index: 1; flex: none; width: var(--nw, 320px); margin-left: calc(var(--nw, 320px) * -.14);
   transform: rotate(3deg) translateY(10%); background: var(--paper, #FFF1A8); border: 6px solid var(--ink); border-radius: 8px;
-  box-shadow: 0 12px 0 var(--ink); padding: 34px 26px 22px; }
-.bigstick::before { content: ''; position: absolute; left: 50%; top: 6px; width: 110px; height: 28px; transform: translateX(-50%) rotate(-3deg);
+  box-shadow: 0 12px 0 var(--ink); padding: 30px 26px 22px; }
+.bigstick .sc { max-height: calc(72vh - 52px); overflow: auto; }      /* long notes scroll inside, so the tape isn't clipped */
+/* tape straddles the top edge, centered, same as the big notes */
+.bigstick::before { content: ''; position: absolute; left: 50%; top: -18px; width: 120px; height: 32px; transform: translateX(-50%) rotate(-3deg);
   background: rgba(255,226,140,.82); border: 3px solid rgba(29,11,54,.6); }
 .bigstick p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: #2b1d44; font: 600 var(--nfs, 26px)/1.3 var(--hand);
   background: repeating-linear-gradient(transparent 0 calc(1.3em - 2px), rgba(80,120,200,.3) calc(1.3em - 2px) 1.3em); }
 .bigstick footer { margin-top: 10px; text-align: right; font: 700 calc(var(--nfs, 26px) * .9)/1.1 var(--hand); color: var(--violet); }
 .big.combo.stack { flex-direction: column; }
-.big.combo.stack .bigstick { margin: -7% 0 0 12%; max-height: 30vh; transform: rotate(2deg); padding: 42px 20px 16px; }
+.big.combo.stack .bigstick { margin: -7% 0 0 12%; transform: rotate(2deg); padding: 26px 20px 16px; }
+.big.combo.stack .bigstick .sc { max-height: calc(30vh - 42px); }
 
 /* play mode */
 body.playing .app header, body.playing .dock { visibility: hidden; }
@@ -327,6 +331,8 @@ body.playing .app header, body.playing .dock { visibility: hidden; }
   .mod .logout { padding: 9px 14px 8px; font-size: 12px; }
   .set-row { grid-template-columns: 1fr; } .set-row .help2 { grid-column: 1; }
   .row.editing .edit { grid-column: 1 / -1; }
+  .bigpol::before, .bigstick::before { width: 92px; height: 24px; top: -14px; border-width: 2px; }
+  .bigpol .t { padding-top: 12px; }
   .playbar { gap: 6px; padding: 6px 8px; }
   .playbar .pos { min-width: 54px; font-size: 17px; }
 }
@@ -715,8 +721,9 @@ function bigCard(m) {
     if (m.body) {                         // photo + its note, slightly overlapping
       wrap.classList.add('combo');
       const n = document.createElement('article'); n.className = 'bigstick'; n.style.setProperty('--paper', paperOf(m));
-      const p = document.createElement('p'); p.textContent = m.body; n.append(p);
-      if (m.author) { const ft = document.createElement('footer'); ft.textContent = '— ' + m.author; n.append(ft); }
+      const sc = document.createElement('div'); sc.className = 'sc'; n.append(sc);
+      const p = document.createElement('p'); p.textContent = m.body; sc.append(p);
+      if (m.author) { const ft = document.createElement('footer'); ft.textContent = '— ' + m.author; sc.append(ft); }
       wrap.append(n);
     }
     sizePol(f, m);

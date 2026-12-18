@@ -342,10 +342,13 @@ test('memories: notes and photos land on the table', async () => {
   assert.equal((await call('POST', `/${slugB}/api/memories`, { body: { title: '', body: 'No title here' } })).status, 400);
   assert.equal((await call('POST', `/${slugB}/api/memories`, { body: { title: 'Short', body: 'x' } })).status, 400);
 
-  const p = await postPhoto(slugB, { kind: 'photo', title: 'Holiday party', people: 'Ana and Lee', width: '1200', height: '900',
+  const tooLong = await postPhoto(slugB, { kind: 'photo', body: 'x'.repeat(601), photo: new Blob([JPG], { type: 'image/jpeg' }) });
+  assert.equal(tooLong.status, 400);
+  const p = await postPhoto(slugB, { kind: 'photo', title: 'Holiday party', people: 'Ana and Lee', body: ' Best night\n\n\n\nof the year ', width: '1200', height: '900',
     photo: new Blob([JPG], { type: 'image/jpeg' }), thumb: new Blob([JPG], { type: 'image/jpeg' }) });
   assert.equal(p.status, 201);
   assert.equal(p.body.kind, 'photo'); assert.equal(p.body.people, 'Ana and Lee'); assert.equal(p.body.width, 1200);
+  assert.equal(p.body.body, 'Best night\n\nof the year', 'a photo can carry a note');
   assert.match(p.body.photoUrl, new RegExp('^https://files.test/memories/' + slugB + '/.+\\.jpg$'));
   assert.match(p.body.thumbUrl, /-thumb\.jpg$/);
   assert.equal(memFiles().length, 2);
@@ -392,8 +395,8 @@ test('memories: approval policy and moderation', async () => {
   assert.equal(e.status, 200);
   assert.deepEqual([e.body.title, e.body.body, e.body.author, e.body.status], ['Worth the wait', 'Needed a look first\n\nand got one', 'Jo', 'approved']);
   const pic = (await call('GET', `/${slugB}/api/memories`)).body.find(m => m.kind === 'photo');
-  const pe = await call('PATCH', `/${slugB}/api/memories/${pic.id}`, { pin: '2222', body: { title: '', people: 'Sam and Lee', body: 'ignored' } });
-  assert.equal(pe.status, 200); assert.equal(pe.body.title, ''); assert.equal(pe.body.people, 'Sam and Lee'); assert.equal(pe.body.body, '');
+  const pe = await call('PATCH', `/${slugB}/api/memories/${pic.id}`, { pin: '2222', body: { title: '', people: 'Sam and Lee', body: '' } });
+  assert.equal(pe.status, 200); assert.equal(pe.body.title, ''); assert.equal(pe.body.people, 'Sam and Lee'); assert.equal(pe.body.body, '', 'a photo’s note is optional');
   assert.equal(pe.body.photoUrl, pic.photoUrl, 'the photo stays');
 
   const photo = (await call('GET', `/${slugB}/api/memories`)).body.find(m => m.kind === 'photo');

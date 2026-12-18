@@ -131,6 +131,15 @@ h1 .snowtop { position: absolute; left: -.07em; width: calc(100% + .1em); top: -
 .paper .tt { display: block; font: 700 .13em/1.05 var(--hand); color: var(--ink); max-height: 2.1em; overflow: hidden; }
 .paper .bd { display: block; margin-top: .25em; font: 500 .085em/1.27 var(--hand); color: #3b2c55; max-height: 5.1em; overflow: hidden; }
 
+/* a photo with a note: the polaroid shrinks a little and a sticky note tucks against its corner */
+.item.withnote .pol { font-size: .8em; }
+.item .stick { position: absolute; left: .6em; top: .27em; width: .43em; height: .47em; padding: .08em .05em .04em; text-align: left;
+  background: var(--paper, #FFF1A8); border: max(1.5px, .014em) solid var(--ink); border-radius: .015em;
+  box-shadow: .012em .035em 0 rgba(29,11,54,.6); transform: rotate(7deg); overflow: hidden; }
+.item .stick::before { content: ''; position: absolute; left: 50%; top: -.02em; width: .2em; height: .06em; transform: translateX(-50%) rotate(-5deg);
+  background: rgba(255,226,140,.85); border: max(1px, .006em) solid rgba(29,11,54,.5); }
+.item .stick .bd { display: block; font: 600 .06em/1.25 var(--hand); color: #3b2c55; max-height: 6.4em; overflow: hidden; white-space: pre-line; }
+
 /* bottom dock: add buttons, gear */
 .dock { display: flex; justify-content: center; align-items: center; gap: 14px; position: relative; min-height: 60px; }
 .dock .gear { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
@@ -159,6 +168,7 @@ h1 .snowtop { position: absolute; left: -.07em; width: calc(100% + .1em); top: -
 .input { width: 100%; padding: 12px 14px 11px; border: 4px solid var(--ink); border-radius: 16px; background: #fff;
   font: 600 18px/1.2 GVUI, sans-serif; box-shadow: inset 0 4px 0 rgba(29,11,54,.07); }
 textarea.input { resize: none; min-height: 130px; line-height: 1.35; display: block; }
+textarea.input.short-note { min-height: 84px; }
 .input:focus { outline: none; box-shadow: inset 0 4px 0 rgba(29,11,54,.07), 0 0 0 4px var(--gold); }
 .count { float: right; font: 700 13px GVUI, sans-serif; color: var(--muted); letter-spacing: 0; }
 .msg { min-height: 20px; margin: 4px 2px 12px; font: 700 14px/1.3 GVUI, sans-serif; color: #C42A55; }
@@ -215,6 +225,19 @@ textarea.input { resize: none; min-height: 130px; line-height: 1.35; display: bl
 .bignote p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: #2b1d44; font: 600 var(--fs, 32px)/1.3 var(--hand);
   background: repeating-linear-gradient(transparent 0 calc(1.3em - 2px), rgba(80,120,200,.38) calc(1.3em - 2px) 1.3em); }
 .bignote footer { margin-top: 14px; text-align: right; font: 700 clamp(22px, 5vw, 32px)/1.1 var(--hand); color: var(--violet); }
+
+/* close-up of a photo with a note: the sticky overlaps the polaroid's edge (under it on narrow screens) */
+.big.combo { display: flex; align-items: center; }
+.bigstick { position: relative; z-index: 1; flex: none; width: var(--nw, 320px); max-height: 72vh; overflow: auto; margin-left: calc(var(--nw, 320px) * -.14);
+  transform: rotate(3deg) translateY(10%); background: var(--paper, #FFF1A8); border: 6px solid var(--ink); border-radius: 8px;
+  box-shadow: 0 12px 0 var(--ink); padding: 34px 26px 22px; }
+.bigstick::before { content: ''; position: absolute; left: 50%; top: 6px; width: 110px; height: 28px; transform: translateX(-50%) rotate(-3deg);
+  background: rgba(255,226,140,.82); border: 3px solid rgba(29,11,54,.6); }
+.bigstick p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; color: #2b1d44; font: 600 var(--nfs, 26px)/1.3 var(--hand);
+  background: repeating-linear-gradient(transparent 0 calc(1.3em - 2px), rgba(80,120,200,.3) calc(1.3em - 2px) 1.3em); }
+.bigstick footer { margin-top: 10px; text-align: right; font: 700 calc(var(--nfs, 26px) * .9)/1.1 var(--hand); color: var(--violet); }
+.big.combo.stack { flex-direction: column; }
+.big.combo.stack .bigstick { margin: -7% 0 0 12%; max-height: 30vh; transform: rotate(2deg); padding: 42px 20px 16px; }
 
 /* play mode */
 body.playing .app header, body.playing .dock { visibility: hidden; }
@@ -401,6 +424,7 @@ body.playing .app header, body.playing .dock { visibility: hidden; }
     </div>
     <div class="f"><label for="photo-t">TITLE <small>(optional)</small></label><input class="input" id="photo-t" maxlength="80" autocomplete="off" placeholder="Summer picnic"></div>
     <div class="f"><label for="photo-p">WHO’S IN THE PHOTO? <small>(optional)</small></label><input class="input" id="photo-p" maxlength="120" autocomplete="off" placeholder="Ana, Lee and the whole crew"></div>
+    <div class="f"><label for="photo-n">ADD A NOTE <small>(optional)</small><span class="count" id="photo-n-count">0/600</span></label><textarea class="input short-note" id="photo-n" maxlength="600" rows="3" placeholder="The story behind it. It sits beside the photo like a sticky note."></textarea></div>
     <p class="msg" id="photo-msg" role="status"></p>
     <div class="go"><button type="submit" class="cta" id="photo-go">PUT IT ON THE TABLE!</button></div>
   </form>
@@ -545,7 +569,7 @@ async function addMemory(m, files) {
   }
   if (!files) return api('/memories', { method: 'POST', body: JSON.stringify(m) });
   const form = new FormData();
-  for (const k of ['kind', 'title', 'people', 'width', 'height']) form.append(k, String(m[k] ?? ''));
+  for (const k of ['kind', 'title', 'people', 'body', 'width', 'height']) form.append(k, String(m[k] ?? ''));
   form.append('photo', files.photo, 'photo.jpg'); form.append('thumb', files.thumb, 'thumb.jpg');
   return api('/memories', { method: 'POST', body: form, mod: false });
 }
@@ -578,11 +602,17 @@ function buildItem(m) {
   b.type = 'button'; b.className = 'item ' + m.kind; b.dataset.id = m.id; b.dataset.sig = sigOf(m); b.setAttribute('role', 'listitem');
   b.style.setProperty('--r', ((rnd(m.id, 'r') - .5) * 16).toFixed(1) + 'deg');
   if (m.kind === 'photo') {
-    b.setAttribute('aria-label', 'Photo' + (m.title ? ': ' + m.title : '') + (m.people ? '. With ' + m.people : ''));
+    b.setAttribute('aria-label', 'Photo' + (m.title ? ': ' + m.title : '') + (m.people ? '. With ' + m.people : '') + (m.body ? '. With a note' : ''));
     const pol = document.createElement('span'); pol.className = 'pol';
     const ph = document.createElement('span'); ph.className = 'ph'; ph.style.backgroundImage = cssUrl(m.thumbUrl || m.photoUrl);
     const cap = document.createElement('span'); cap.className = 'cap'; cap.textContent = m.title || '';
     pol.append(ph, cap); b.append(pol);
+    if (m.body) {                         // its note: a sticky tucked against the photo's corner
+      b.classList.add('withnote');
+      const st = document.createElement('span'); st.className = 'stick'; st.style.setProperty('--paper', paperOf(m));
+      const bd = document.createElement('span'); bd.className = 'bd'; bd.textContent = m.body;
+      st.append(bd); b.append(st);
+    }
   } else {
     b.setAttribute('aria-label', 'Note: ' + m.title);
     const p = document.createElement('span'); p.className = 'paper'; p.style.setProperty('--paper', paperOf(m));
@@ -681,7 +711,15 @@ function bigCard(m) {
     img.style.opacity = '0'; img.onload = () => { img.style.transition = 'opacity .3s'; img.style.opacity = '1'; if (!m.width) { m.width = img.naturalWidth; m.height = img.naturalHeight; sizePol(f, m); } };
     img.src = m.photoUrl || m.thumbUrl; ph.append(img);
     const b = document.createElement('figcaption'); b.className = 'b'; b.textContent = m.people || '';
-    f.append(t, ph, b); wrap.append(f); sizePol(f, m);
+    f.append(t, ph, b); wrap.append(f);
+    if (m.body) {                         // photo + its note, slightly overlapping
+      wrap.classList.add('combo');
+      const n = document.createElement('article'); n.className = 'bigstick'; n.style.setProperty('--paper', paperOf(m));
+      const p = document.createElement('p'); p.textContent = m.body; n.append(p);
+      if (m.author) { const ft = document.createElement('footer'); ft.textContent = '— ' + m.author; n.append(ft); }
+      wrap.append(n);
+    }
+    sizePol(f, m);
   } else {
     const a = document.createElement('article'); a.className = 'bignote'; a.style.setProperty('--paper', paperOf(m));
     const h = document.createElement('h3'); h.textContent = m.title;
@@ -697,7 +735,16 @@ function bigCard(m) {
 function sizePol(f, m) {
   const play = $('viewer').classList.contains('play'), small = innerWidth <= 760;
   const a = m.width && m.height ? Math.max(.5, Math.min(2.2, m.width / m.height)) : 4 / 3;
-  const maxW = Math.min(innerWidth * .92, 1100) - 12, maxH = innerHeight * (play ? .76 : small ? .74 : .86) - 26;
+  let maxW = Math.min(innerWidth * .92, 1100) - 12, maxH = innerHeight * (play ? .76 : small ? .74 : .86) - 26;
+  const wrap = f.parentElement;
+  if (m.body && wrap) {                 // leave room for the sticky note: beside the photo, or under it on narrow screens
+    const side = innerWidth > 760 && innerWidth / innerHeight > 1.05, len = m.body.length;
+    const nw = side ? Math.max(230, Math.min(400, innerWidth * .27)) : Math.min(innerWidth * .84, 440);
+    if (side) maxW -= nw * .86; else maxH -= Math.min(innerHeight * .3, 90 + len * 1.1);
+    wrap.classList.toggle('stack', !side);
+    wrap.style.setProperty('--nw', nw.toFixed(0) + 'px');
+    wrap.style.setProperty('--nfs', Math.round((len < 90 ? 30 : len < 220 ? 25 : 21) * Math.min(1.1, Math.max(.75, nw / 340))) + 'px');
+  }
   const pw = Math.max(120, Math.min(maxW / 1.1, maxH / (1 / a + .34)));
   f.style.setProperty('--pw', pw.toFixed(0) + 'px'); f.style.setProperty('--ph', (pw / a).toFixed(0) + 'px');
 }
@@ -739,7 +786,7 @@ async function showCard(i, { from = true } = {}) {
   const rect = from ? itemRectFor(m.id) : null;
   if (rect) rect.el.classList.add('lifted');
   current = { id: m.id, card };
-  $('live').textContent = m.kind === 'photo' ? 'Photo' + (m.title ? ': ' + m.title : '') + (m.people ? '. With ' + m.people : '') : 'Note: ' + m.title + '. ' + m.body + (m.author ? ' From ' + m.author : '');
+  $('live').textContent = m.kind === 'photo' ? 'Photo' + (m.title ? ': ' + m.title : '') + (m.people ? '. With ' + m.people : '') + (m.body ? '. Note: ' + m.body : '') : 'Note: ' + m.title + '. ' + m.body + (m.author ? ' From ' + m.author : '');
   await fly(card, rect, false);
 }
 async function hideCard({ to = true } = {}) {
@@ -780,7 +827,7 @@ $('viewer').addEventListener('click', e => { if ((e.target === $('viewer') || e.
  *  Play: one memory at a time, lifted off the table and put back
  * ================================================================== */
 let playing = false, paused = false, playTimer = 0, playStart = 0, playLeft = 0, playDur = 0, barRaf = 0, playToken = 0, wentFull = false;
-const dwell = (m) => m.kind === 'photo' ? 7000 : Math.min(15000, 5000 + (m.title.length + m.body.length) * 45);
+const dwell = (m) => m.kind === 'photo' ? (m.body ? Math.min(15000, 7000 + m.body.length * 40) : 7000) : Math.min(15000, 5000 + (m.title.length + m.body.length) * 45);
 async function startPlay() {
   if (!MEMS.length || playing) return;
   playing = true; paused = false; document.body.classList.add('playing'); $('toast').hidden = true;
@@ -918,12 +965,12 @@ $('photo-form').addEventListener('submit', async e => {
   e.preventDefault();
   const msg = $('photo-msg');
   if (!picked) { msg.textContent = 'Pick a photo first.'; return; }
-  const m = { kind: 'photo', title: $('photo-t').value.trim(), people: $('photo-p').value.trim(), width: picked.width, height: picked.height };
+  const m = { kind: 'photo', title: $('photo-t').value.trim(), people: $('photo-p').value.trim(), body: $('photo-n').value.trim(), width: picked.width, height: picked.height };
   $('photo-go').disabled = true; msg.style.color = 'var(--muted)'; msg.textContent = 'Uploading…';
   try {
     const saved = await addMemory(m, picked);
     msg.textContent = ''; msg.style.color = '';
-    $('photo-t').value = $('photo-p').value = ''; URL.revokeObjectURL(picked.url); picked = null;
+    $('photo-t').value = $('photo-p').value = $('photo-n').value = ''; $('photo-n-count').textContent = '0/600'; URL.revokeObjectURL(picked.url); picked = null;
     $('photo-prev').style.backgroundImage = ''; $('photo-prev').innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
     $('drop-b').textContent = 'CHOOSE A PHOTO'; $('drop-sub').textContent = 'Tap to pick one from your phone or computer, or drop it here.';
     $('photo').hidden = true; landed(saved);
@@ -933,6 +980,7 @@ $('photo-form').addEventListener('submit', async e => {
 
 // --- note ---
 function openNote() { $('note-msg').textContent = ''; openSheet('note', $('note-t')); }
+$('photo-n').addEventListener('input', () => { $('photo-n-count').textContent = $('photo-n').value.length + '/600'; });
 $('note-b').addEventListener('input', () => { $('note-count').textContent = $('note-b').value.length + '/600'; });
 $('note-form').addEventListener('submit', async e => {
   e.preventDefault();
@@ -1045,7 +1093,7 @@ function renderMod() {
     const th = document.createElement('span'); th.className = 'thumb';
     if (m.kind === 'photo') th.style.backgroundImage = cssUrl(m.thumbUrl || m.photoUrl); else { th.textContent = 'Aa'; th.style.background = paperOf(m); }
     const h = document.createElement('h4'); h.textContent = m.title || (m.kind === 'photo' ? 'Untitled photo' : '');
-    const p = document.createElement('p'); p.textContent = m.kind === 'photo' ? (m.people ? 'With ' + m.people : '') : m.body;
+    const p = document.createElement('p'); p.textContent = m.kind === 'photo' ? [m.people ? 'With ' + m.people : '', m.body].filter(Boolean).join('\n') : m.body;
     const meta = document.createElement('div'); meta.className = 'meta';
     meta.textContent = (m.kind === 'photo' ? 'PHOTO' : 'NOTE') + (m.author ? ' · ' + m.author.toUpperCase() : '') + ' · ' +
       new Date(m.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -1062,7 +1110,7 @@ function renderMod() {
 // EDIT turns the row into a small form for fixing typos. The photo itself stays as it is.
 function editRow(row, m) {
   const fields = m.kind === 'photo'
-    ? [['title', 'TITLE', 80, 'input'], ['people', 'WHO’S IN THE PHOTO', 120, 'input']]
+    ? [['title', 'TITLE', 80, 'input'], ['people', 'WHO’S IN THE PHOTO', 120, 'input'], ['body', 'NOTE', 600, 'textarea']]
     : [['title', 'TITLE', 80, 'input'], ['body', 'NOTE', 600, 'textarea'], ['author', 'SUBMITTED BY', 60, 'input']];
   const form = document.createElement('form'); form.className = 'edit';
   const inputs = {};

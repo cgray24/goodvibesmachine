@@ -18,7 +18,7 @@
 // Good Vibe Memories (the page at /:slug/memories)
 //   GET    /:slug/api/memories               what's on the table, oldest first (a PIN shows waiting and hidden ones too)
 //   POST   /:slug/api/memories  note: JSON { kind: 'note', title, body, author? }
-//                               photo: multipart form { kind: 'photo', title?, people?, width?, height?, photo, thumb? }
+//                               photo: multipart form { kind: 'photo', title?, people?, body?, width?, height?, photo, thumb? }
 //   PATCH  /:slug/api/memories/:id  { status?, title?, body?, people?, author? }  (moderator)
 //   DELETE /:slug/api/memories/:id                                (moderator)
 //   GET    /:slug/api/memories/settings                           (moderator) { ...team, eoyPolicy }
@@ -251,7 +251,9 @@ export async function handle(req, { db, storage, auth, ip = '' }) {
       const files = [['photo', photo]]; if (thumb && typeof thumb !== 'string') files.push(['thumb', thumb]);
       if (files.reduce((n, [, f]) => n + f.size, 0) > PHOTO_MAX) return fail(413, 'That photo is too big. Try a smaller one.');
       const title = clip(form.get('title'), 80), people = clip(form.get('people'), 120), author = clip(form.get('author'), 60);
+      const body = String(form.get('body') ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();   // optional note beside the photo
       if (title.length > 80 || people.length > 120 || author.length > 60) return fail(400, 'One of the fields is too long.');
+      if (body.length > 600) return fail(400, 'A note is up to 600 characters.');
       const dim = (v) => { const n = Math.round(Number(v)); return n >= 1 && n <= 20000 ? n : null; };
       const up = {}, stamp = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       for (const [name, f] of files) {
@@ -261,8 +263,8 @@ export async function handle(req, { db, storage, auth, ip = '' }) {
         up[name] = { path, url: await storage.upload(path, bytes, t, 'memories') };
       }
       try {
-        return json(201, await db.rpc('gv_add_memory', { p_slug: slug, p_flagged: flagged([title, people, author].join(' \n '), await blocklist(db)), p: {
-          kind: 'photo', title, people, author, width: dim(form.get('width')), height: dim(form.get('height')),
+        return json(201, await db.rpc('gv_add_memory', { p_slug: slug, p_flagged: flagged([title, people, author, body].join(' \n '), await blocklist(db)), p: {
+          kind: 'photo', title, body, people, author, width: dim(form.get('width')), height: dim(form.get('height')),
           photoUrl: up.photo.url, photoPath: up.photo.path, thumbUrl: up.thumb?.url || null, thumbPath: up.thumb?.path || null } }));
       } catch (e) {
         try { await storage.remove(Object.values(up).map(u => u.path), 'memories'); } catch (x) { console.error('photo cleanup', x); }

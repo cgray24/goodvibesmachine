@@ -830,7 +830,18 @@ const modPin = () => { try { return sessionStorage.getItem(MODPIN_KEY) || ''; } 
 async function api(path, opts = {}) {
   const headers = { 'content-type': 'application/json' }, pin = modPin(); if (pin) headers['x-mod-pin'] = pin;
   const r = await fetch(API_BASE + path, { cache: 'no-store', ...opts, headers });
-  if (!r.ok) { let msg = ''; try { msg = (await r.json()).error; } catch (e) {} const err = new Error(msg || 'HTTP ' + r.status); err.status = r.status; throw err; }
+  if (!r.ok) {
+    let msg = ''; try { msg = (await r.json()).error; } catch (e) {}
+    const err = new Error(msg || 'HTTP ' + r.status); err.status = r.status;
+    // The PIN this tab kept stopped working (changed elsewhere, or the station is locked after too
+    // many wrong PINs): sign this tab out so it doesn't keep sending it, and carry on as a visitor.
+    if (pin && (r.status === 401 || r.status === 403)) {
+      try { sessionStorage.removeItem(MODPIN_KEY); sessionStorage.removeItem(AUTH_KEY); } catch (e) {}
+      if (!$('admin').hidden) { $('admin').hidden = true; showToast(err.message); }
+      if (path === '/api/notes' && !opts.method) return api(path, opts);
+    }
+    throw err;
+  }
   return r.status === 204 ? null : r.json();
 }
 async function pullRemote() {           // true when the list changed
@@ -1977,7 +1988,7 @@ $('pin-form').addEventListener('submit', async e => {
   const tried = $('pin-input').value, fail = (m) => { $('pin-msg').textContent = m || 'That PIN didn’t match.'; sfx.boop(.6); };
   if (REMOTE) {                          // the server checks the PIN; the page keeps it for this tab only
     try { sessionStorage.setItem(MODPIN_KEY, tried); const r = await api('/api/settings'); remotePolicy = r.policy; remoteTeam = r; await pullRemote(); }
-    catch (err) { try { sessionStorage.removeItem(MODPIN_KEY); } catch (x) {} fail(err.status === 401 ? '' : err.message); return; }
+    catch (err) { try { sessionStorage.removeItem(MODPIN_KEY); } catch (x) {} fail(err.message); return; }
     try { sessionStorage.setItem(AUTH_KEY, '1'); } catch (err) {} $('pin').hidden = true; syncPile(); openAdmin(); return;
   }
   let pin = '1234'; try { pin = localStorage.getItem(PIN_KEY) || '1234'; } catch (err) {}

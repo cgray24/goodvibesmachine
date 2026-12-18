@@ -141,9 +141,50 @@ test('rate limits', async () => {
   for (let i = 0; i < 14; i++) codes.push((await call('POST', `/${slugB}/api/notes`, { ip: 'same', body: { text: 'Thought number ' + i, buddyId: 'pip' } })).status);
   assert.deepEqual(codes.slice(0, 12), Array(12).fill(201));
   assert.equal(codes[13], 429);
-  const tries = [];
-  for (let i = 0; i < 42; i++) tries.push((await call('GET', `/${slugB}/api/settings`, { ip: 'guesser', pin: String(1000 + i) })).status);
+  const tries = [];   // the right PIN, so this checks the per-address limit and not the lockout
+  for (let i = 0; i < 42; i++) tries.push((await call('GET', `/${slugB}/api/settings`, { ip: 'busy-mod', pin: '2222' })).status);
+  assert.equal(tries[0], 200);
   assert.equal(tries.at(-1), 429);
+});
+
+test('10 wrong PINs lock the moderator station for an hour', async () => {
+  const slugC = 'team-c-' + run;
+  assert.equal((await call('POST', '/api/teams', { body: { name: 'Team C', slug: slugC, pin: '3333' } })).status, 201);
+  const results = [];
+  for (let i = 0; i < 10; i++) results.push(await call('GET', `/${slugC}/api/settings`, { pin: String(5000 + i) }));   // a new address each time
+  assert.deepEqual(results.slice(0, 9).map(r => r.status), Array(9).fill(401));
+  assert.match(results[6].body.error, /3 more tries/);
+  assert.match(results[8].body.error, /1 more try/);
+  assert.equal(results[9].status, 403);
+  assert.match(results[9].body.error, /locked for about 60 minutes/);
+
+  // locked: even the right PIN, on every moderator route
+  assert.equal((await call('GET', `/${slugC}/api/settings`, { pin: '3333' })).status, 403);
+  assert.equal((await call('PUT', `/${slugC}/api/settings`, { pin: '3333', body: { locked: true } })).status, 403);
+  assert.equal((await call('GET', `/${slugC}/api/notes`, { pin: '3333' })).status, 403);
+  assert.equal((await call('POST', `/${slugC}/api/logo`, { pin: '3333', type: 'image/png', raw: new Uint8Array([137, 80, 78, 71]) })).status, 403);
+  // everyone else carries on
+  assert.equal((await call('GET', `/${slugC}/api/notes`)).status, 200);
+  assert.equal((await call('POST', `/${slugC}/api/notes`, { body: { text: 'Still open for good news', buddyId: 'zest' } })).status, 201);
+  assert.equal((await call('GET', `/${slugA}/api/settings`, { pin: '9876' })).status, 200, 'other teams are not affected');
+
+  // an hour later it opens again, and the count starts over
+  await db.client.query('reset role');
+  await db.client.query("update public.teams set mod_locked_until = now() - interval '1 second' where slug = $1", [slugC]);
+  await db.client.query('set role service_role');
+  assert.equal((await call('GET', `/${slugC}/api/settings`, { pin: '3333' })).status, 200);
+  assert.equal((await call('GET', `/${slugC}/api/settings`, { pin: '0000' })).body.error, 'That PIN didn’t match.');
+});
+
+test('wrong PINs more than an hour apart do not add up', async () => {
+  const slugD = 'team-d-' + run;
+  await call('POST', '/api/teams', { body: { name: 'Team D', slug: slugD, pin: '4444' } });
+  for (let i = 0; i < 9; i++) await call('GET', `/${slugD}/api/settings`, { pin: 'nope' + i });
+  await db.client.query('reset role');
+  await db.client.query("update public.teams set mod_fail_since = now() - interval '61 minutes' where slug = $1", [slugD]);
+  await db.client.query('set role service_role');
+  assert.equal((await call('GET', `/${slugD}/api/settings`, { pin: 'nope' })).status, 401);
+  assert.equal((await call('GET', `/${slugD}/api/settings`, { pin: '4444' })).status, 200);
 });
 
 test('the browser keys can read and call nothing', async () => {

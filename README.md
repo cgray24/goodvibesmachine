@@ -47,6 +47,8 @@ Then open your site, press **CREATE YOUR TEAM**, and you're live.
   - change the team name and PIN, and upload a logo (or paste a link to one)
 - **No PIN reset yet.** If a team loses its PIN, reset it in Supabase's SQL editor:
   `update teams set pin_hash = extensions.crypt('NEWPIN', extensions.gen_salt('bf', 8)) where slug = 'the-team';`
+- **Moderator lockout:** 10 wrong PINs for a team within an hour lock its moderator station for an hour (everything else keeps working). To unlock early:
+  `update teams set mod_locked_until = null, mod_fails = 0, mod_fail_since = null where slug = 'the-team';`
 - **Wheel on a TV or Korbyt screen:** `https://<your-site>/<team>/wheel?auto=15` spins by itself after 15 seconds idle.
 
 ## API

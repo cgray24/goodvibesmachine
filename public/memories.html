@@ -243,6 +243,9 @@ textarea.input.short-note { min-height: 84px; }
 .big.combo.stack .bigstick { margin: -7% 0 0 12%; transform: rotate(2deg); padding: 26px 20px 16px; }
 .big.combo.stack .bigstick .sc { max-height: calc(30vh - 42px); }
 
+/* play mode on a big screen: two photos side by side */
+.viewer .stagebox.duo { grid-auto-flow: column; gap: 5vw; }
+
 /* play mode */
 body.playing .app header, body.playing .dock { visibility: hidden; }
 .viewer.play { background: rgba(16,4,38,.8); }
@@ -706,8 +709,8 @@ addEventListener('focus', refresh);
 /* ================================================================== *
  *  Close-up: a polaroid or a note on paper
  * ================================================================== */
-function bigCard(m) {
-  const wrap = document.createElement('div'); wrap.className = 'big';
+function bigCard(m, duo = false) {
+  const wrap = document.createElement('div'); wrap.className = 'big' + (duo ? ' duo' : '');
   if (m.kind === 'photo') {
     const f = document.createElement('figure'); f.className = 'bigpol'; f.style.margin = '0';
     const t = document.createElement('div'); t.className = 't' + (m.title ? '' : ' none');
@@ -742,7 +745,8 @@ function bigCard(m) {
 function sizePol(f, m) {
   const play = $('viewer').classList.contains('play'), small = innerWidth <= 760;
   const a = m.width && m.height ? Math.max(.5, Math.min(2.2, m.width / m.height)) : 4 / 3;
-  let maxW = Math.min(innerWidth * .92, 1100) - 12, maxH = innerHeight * (play ? .76 : small ? .74 : .86) - 26;
+  const duo = !!f.closest('.big.duo');      // one of two photos side by side
+  let maxW = duo ? (Math.min(innerWidth * .92, 1900) - innerWidth * .05) / 2 - 12 : Math.min(innerWidth * .92, 1100) - 12, maxH = innerHeight * (play ? .76 : small ? .74 : .86) - 26;
   const wrap = f.parentElement;
   if (m.body && wrap) {                 // leave room for the sticky note: beside the photo, or under it on narrow screens
     const side = innerWidth > 760 && innerWidth / innerHeight > 1.05, len = m.body.length;
@@ -784,25 +788,35 @@ function burst(cx, cy) {
   }
 }
 
-let current = null;   // { id, card }
-async function showCard(i, { from = true } = {}) {
+let current = null;   // { cards: [{ id, card }] }: one memory, or two photos side by side in play mode
+let shown = 1;         // how many memories are up right now (2 = a pair of photos)
+// On a big landscape screen, play mode shows two photos at once when neither has a note.
+const plainPhoto = (m) => m && m.kind === 'photo' && !m.body;
+const wideStage = () => innerWidth >= 1000 && innerWidth / innerHeight >= 1.2;
+const canPair = (i) => playing && wideStage() && i >= 0 && i + 1 < MEMS.length && plainPhoto(MEMS[i]) && plainPhoto(MEMS[i + 1]);
+const sayMem = (m) => m.kind === 'photo' ? 'Photo' + (m.title ? ': ' + m.title : '') + (m.people ? '. With ' + m.people : '') + (m.body ? '. Note: ' + m.body : '') : 'Note: ' + m.title + '. ' + m.body + (m.author ? ' From ' + m.author : '');
+async function showCard(i, { from = true, pair = false } = {}) {
   const m = MEMS[i]; if (!m) return;
-  viewing = i;
-  const box = $('stagebox'); box.textContent = '';
-  const card = bigCard(m); box.append(card);
-  const rect = from ? itemRectFor(m.id) : null;
-  if (rect) rect.el.classList.add('lifted');
-  current = { id: m.id, card };
-  $('live').textContent = m.kind === 'photo' ? 'Photo' + (m.title ? ': ' + m.title : '') + (m.people ? '. With ' + m.people : '') + (m.body ? '. Note: ' + m.body : '') : 'Note: ' + m.title + '. ' + m.body + (m.author ? ' From ' + m.author : '');
-  await fly(card, rect, false);
+  viewing = i; shown = pair ? 2 : 1;
+  const box = $('stagebox'); box.textContent = ''; box.classList.toggle('duo', pair);
+  const list = (pair ? [m, MEMS[i + 1]] : [m]).map(mm => {
+    const card = bigCard(mm, pair); box.append(card);
+    const rect = from ? itemRectFor(mm.id) : null;
+    if (rect) rect.el.classList.add('lifted');
+    return { id: mm.id, m: mm, card, rect };
+  });
+  current = { cards: list };
+  $('live').textContent = list.map(c => sayMem(c.m)).join(' ');
+  await Promise.all(list.map((c, k) => k ? new Promise(r => setTimeout(r, 120)).then(() => fly(c.card, c.rect, false)) : fly(c.card, c.rect, false)));
 }
 async function hideCard({ to = true } = {}) {
   if (!current) return;
-  const { id, card } = current; current = null;
-  const rect = to ? itemRectFor(id) : null;
-  await fly(card, rect, true, 460);
-  card.remove();
-  const el = els.get(id); if (el) el.classList.remove('lifted');
+  const { cards } = current; current = null;
+  await Promise.all(cards.map(({ id, card }) => fly(card, to ? itemRectFor(id) : null, true, 460).then(() => {
+    card.remove();
+    const el = els.get(id); if (el) el.classList.remove('lifted');
+  })));
+  $('stagebox').classList.remove('duo');
 }
 async function openView(id) {
   if (busyFlying || playing) return;
@@ -854,23 +868,25 @@ async function playAt(i) {
   if (token !== playToken || !playing) { busyFlying = false; return; }
   if (current === null) await new Promise(r => setTimeout(r, REDUCED ? 0 : 220));
   i = (i + MEMS.length) % MEMS.length;
-  $('pb-pos').textContent = (i + 1) + ' / ' + MEMS.length;
-  await showCard(i);
+  const pair = canPair(i);
+  $('pb-pos').textContent = (pair ? (i + 1) + '–' + (i + 2) : (i + 1)) + ' / ' + MEMS.length;
+  await showCard(i, { pair });
   busyFlying = false;
   if (token !== playToken || !playing) return;
-  const card = current && current.card;
-  if (card && !REDUCED) {
+  const hold = Math.max(...current.cards.map(c => dwell(c.m)));
+  if (!REDUCED) current.cards.forEach(({ card }, k) => {
     const img = card.querySelector('.ph img');
-    if (img) img.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }], { duration: dwell(MEMS[i]) + 800, easing: 'ease-in-out', fill: 'forwards' });
-    card.firstChild.animate([{ transform: 'rotate(-1deg)' }, { transform: 'rotate(1deg)' }], { duration: 3200, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
-  }
-  playDur = playLeft = dwell(MEMS[i]); runTimer(i);
-  const next = MEMS[(i + 1) % MEMS.length]; if (next && next.photoUrl) { const pre = new Image(); pre.src = next.photoUrl; }
+    if (img) img.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }], { duration: hold + 800, easing: 'ease-in-out', fill: 'forwards' });
+    card.firstChild.animate([{ transform: 'rotate(-1deg)' }, { transform: 'rotate(1deg)' }],
+      { duration: 3200, delay: -1600 * k, direction: k ? 'alternate-reverse' : 'alternate', iterations: Infinity, easing: 'ease-in-out' });
+  });
+  playDur = playLeft = hold; runTimer(i);
+  for (const k of [1, 2]) { const next = MEMS[(i + shown + k - 1) % MEMS.length]; if (next && next.photoUrl) { const pre = new Image(); pre.src = next.photoUrl; } }
 }
 function runTimer(i) {
   if (paused || !playing) return;
   playStart = performance.now();
-  playTimer = setTimeout(() => playAt(i + 1), playLeft);
+  playTimer = setTimeout(() => playAt(i + shown), playLeft);
   const tick = () => { $('pb-bar').style.width = Math.min(100, (1 - (playLeft - (performance.now() - playStart)) / playDur) * 100) + '%'; barRaf = requestAnimationFrame(tick); };
   tick();
 }
@@ -897,8 +913,8 @@ async function stopPlay() {
 }
 $('play').addEventListener('click', startPlay);
 $('pb-pause').addEventListener('click', togglePause);
-$('pb-next').addEventListener('click', () => { paused = false; setPauseIcon(); playAt(viewing + 1); });
-$('pb-prev').addEventListener('click', () => { paused = false; setPauseIcon(); playAt(viewing - 1); });
+$('pb-next').addEventListener('click', () => { paused = false; setPauseIcon(); playAt(viewing + shown); });
+$('pb-prev').addEventListener('click', () => { paused = false; setPauseIcon(); playAt(canPair(viewing - 2) ? viewing - 2 : viewing - 1); });
 $('pb-exit').addEventListener('click', stopPlay);
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && wentFull && playing) { wentFull = false; } });
 
@@ -1245,7 +1261,7 @@ function snowFrame(t) {
   requestAnimationFrame(snowFrame);
 }
 if (!REDUCED) { sizeSnow(); addEventListener('resize', sizeSnow); requestAnimationFrame(snowFrame); }
-addEventListener('resize', () => { if (current) { const f = current.card.querySelector('.bigpol'); if (f) sizePol(f, MEMS[viewing]); } });
+addEventListener('resize', () => { if (current) current.cards.forEach(({ card, m }) => { const f = card.querySelector('.bigpol'); if (f) sizePol(f, m); }); });
 
 /* ================================================================== *
  *  Start
@@ -1263,7 +1279,7 @@ window.ready = Promise.all([
 
 // For automated checks
 window.eoy = {
-  state() { return { count: MEMS.length, viewing, playing, paused, busy: busyFlying, geo: { ...geo } }; },
+  state() { return { count: MEMS.length, viewing, shown, playing, paused, busy: busyFlying, geo: { ...geo } }; },
   open(i) { return openView(MEMS[i].id); },
   close() { return closeView(); },
   play() { return startPlay(); },

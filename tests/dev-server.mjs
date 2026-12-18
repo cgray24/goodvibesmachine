@@ -19,8 +19,22 @@ const storage = {
   async removeOthers(folder, keep) { for (const k of [...files.keys()]) if (k.startsWith(folder + '/') && k !== keep) files.delete(k); },
 };
 
+// Stand-in for Supabase Auth: one admin login from ADMIN_EMAIL / ADMIN_PASSWORD (defaults below).
+// The email also has to be in app_admins, as in production.
+const ADMIN = { email: (process.env.ADMIN_EMAIL || 'admin@example.com').toLowerCase(), password: process.env.ADMIN_PASSWORD || 'good-vibes' };
+const tokens = new Map();
+const auth = {
+  async signIn(email, password) {
+    if (email !== ADMIN.email || password !== ADMIN.password) return null;
+    const token = 'dev.' + crypto.randomUUID(); tokens.set(token, email);
+    return { token, email, expiresAt: Date.now() + 3600e3 };
+  },
+  async user(token) { return tokens.get(token) || null; },
+};
+
 function route(path) {
   if (path === '/') return 'index.html';
+  if (/^\/admin\/?$/.test(path)) return 'admin.html';
   if (/^\/[^/]+\/wheel\/?$/.test(path)) return 'wheel.html';
   if (/^\/[^/.]+\/?$/.test(path)) return 'team.html';
   return path.slice(1);
@@ -31,7 +45,7 @@ http.createServer(async (req, res) => {
   if (/^\/(api|[^/]+\/api)\//.test(url.pathname)) {
     const chunks = []; for await (const c of req) chunks.push(c);
     const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks);
-    const r = await handle(new Request('http://localhost' + req.url, { method: req.method, headers: req.headers, body }), { db, storage, ip: req.socket.remoteAddress });
+    const r = await handle(new Request('http://localhost' + req.url, { method: req.method, headers: req.headers, body }), { db, storage, auth, ip: req.socket.remoteAddress });
     res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(Buffer.from(await r.arrayBuffer()));
     return;
   }

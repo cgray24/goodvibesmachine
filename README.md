@@ -49,6 +49,10 @@ Then open your site, press **CREATE YOUR TEAM**, and you're live.
   `update teams set pin_hash = extensions.crypt('NEWPIN', extensions.gen_salt('bf', 8)) where slug = 'the-team';`
 - **Moderator lockout:** 10 wrong PINs for a team within an hour lock its moderator station for an hour (everything else keeps working). To unlock early:
   `update teams set mod_locked_until = null, mod_fails = 0, mod_fail_since = null where slug = 'the-team';`
+- **App admin (`/admin`):** settings across all teams, for app admins only. Nothing links to it. It has a list of every team with its numbers (thoughts, live, waiting, hidden, this week, last activity) and the **word filter** used for every team. Sign-in uses Supabase Auth (email + password), handled by the server so the page never talks to Supabase. To add an admin:
+  1. Supabase dashboard > **Authentication > Users > Add user**: their email and a password, with **Auto Confirm User** on.
+  2. SQL Editor: `insert into public.app_admins (email) values ('someone@example.com');` (lowercase)
+  To remove one, delete the row (and the user, if you like). Turning off **Allow new users to sign up** under Authentication > Sign In / Providers is a good idea: nobody else needs an account, and an account that isn't in `app_admins` can't get in anyway.
 - **Wheel on a TV or Korbyt screen:** `https://<your-site>/<team>/wheel?auto=15` spins by itself after 15 seconds idle.
 
 ## API
@@ -64,8 +68,12 @@ Then open your site, press **CREATE YOUR TEAM**, and you're live.
 | `DELETE /<slug>/api/notes/:id` | moderator | |
 | `GET` / `PUT /<slug>/api/settings` `{policy?, pin?, locked?, logoUrl?, name?}` | moderator | |
 | `POST /<slug>/api/logo` (raw image body) | moderator | PNG, JPG, WebP or SVG up to 2 MB. Stored in the public `logos` bucket in Supabase Storage (created on first upload); a new upload replaces the old file. |
+| `POST /api/admin/login` `{email, password}` | anyone | Supabase Auth sign-in; only emails in `app_admins` get a token. 10 tries a minute per address. |
+| `GET /api/admin/me` | app admin | `{email}` |
+| `GET /api/admin/teams` | app admin | Every team with its numbers, plus totals. |
+| `GET` / `PUT /api/admin/blocklist` `{words}` | app admin | The word filter for every team (up to 1,000 words or phrases, 40 characters each). |
 
-Moderator calls send the PIN in the `x-mod-pin` header. Policies: `auto` publishes but holds what the filter flags, `pre` holds everything for review, `post` publishes everything. Rate limits: 12 posts a minute per address, 40 moderator calls a minute per address and team, 5 new teams a minute per address.
+Moderator calls send the PIN in the `x-mod-pin` header; app admin calls send `Authorization: Bearer <token>`. Policies: `auto` publishes but holds what the filter flags, `pre` holds everything for review, `post` publishes everything. Rate limits: 12 posts a minute per address, 40 moderator calls a minute per address and team, 5 new teams a minute per address.
 
 ## Tests
 
@@ -73,7 +81,8 @@ The tests run the real API code against a local Postgres with the migration appl
 
 ```
 npm install
-psql "$DATABASE_URL" -f supabase/migrations/20261217000000_good_vibes.sql   # needs roles anon, authenticated, service_role
+for f in supabase/migrations/*.sql; do psql "$DATABASE_URL" -f "$f"; done   # needs roles anon, authenticated, service_role
 DATABASE_URL=postgres://... npm test
 DATABASE_URL=postgres://... node tests/dev-server.mjs   # the site on http://localhost:8888
+# /admin locally: add admin@example.com to app_admins, sign in with password good-vibes (or set ADMIN_EMAIL / ADMIN_PASSWORD)
 ```

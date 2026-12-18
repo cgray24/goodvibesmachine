@@ -7,6 +7,17 @@
 
 # Team pages: /acme is the machine (write a thought), /acme/wheel is the wheel.
 # The API lives at /api/* and /:slug/api/* (see netlify/functions/api.mjs), which wins over these.
+# The app admin page (no link to it anywhere; admins know the address).
+[[redirects]]
+  from = "/admin"
+  to = "/admin.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/"
+  to = "/admin.html"
+  status = 200
+
 [[redirects]]
   from = "/:slug/wheel"
   to = "/wheel.html"
@@ -32,3 +43,9 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/admin"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"

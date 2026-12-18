@@ -9,6 +9,7 @@ A team social game for sharing good news. Each team gets its own machine:
 - **The machine** (`/<team>`): teammates pick a gumball **buddy** and write a short good thought (3 to 140 characters). After DISPENSE, a ride animation follows the gumball through the machine into **the pile**, where anyone can tap a gumball to read it.
 - **The wheel** (`/<team>/wheel`): a game-show wheel of buddies for a TV or meeting. Spin it, the buddy you land on breaks out of its glass and reads a thought. **+ ADD** (top right) opens "Add a Good Thought" with a QR code to the team's pile so people in the room can add one from their phone. Each screen cycles through every thought before repeating (kept per screen in localStorage); this is intended.
 - **The landing page** (`/`): "Create your team" and "Already have a team?".
+- **App admin** (`/admin`, not linked anywhere): for the people who run the whole app. Supabase Auth email + password; only emails in `app_admins` get in. Tabs: **Teams** (totals and every team with its numbers, search and sort) and **Word filter** (edit the list every team uses, with a "try a thought" box). More admin features will land here.
 
 Live site: https://goodvibesmachine.netlify.app (Netlify, deploys `main`). Data: Supabase (Postgres + Storage).
 
@@ -23,7 +24,7 @@ Live site: https://goodvibesmachine.netlify.app (Netlify, deploys `main`). Data:
   - Change name, PIN, logo (upload a file or paste a link). LOGOUT (next to close) signs out.
   - Layout: two tabs, **Thoughts** (help text + WAITING/LIVE/HIDDEN filters + list) and **Settings** (Name, Logo, Thought entries Open/Closed, New thoughts policy, Change PIN).
   - Opened from the gear button bottom-right on the machine: straight to the station if this tab is logged in, otherwise the PIN prompt.
-- Word filter: `BLOCKLIST` + spam rules (links, emails, long digit runs, repeated characters) in `netlify/lib/core.mjs`. The machine page has a copy for its offline mode; keep them the same.
+- Word filter: the word list lives in the database (`app_settings` key `blocklist`), edited on `/admin`; the server caches it for a minute. Spam rules (links, emails, long digit runs, repeated characters) are in `flagged()` in `netlify/lib/core.mjs`, with `BLOCKLIST` there as the fallback if the database list can't be read. The machine page keeps its own copy for offline mode, and `/admin` has a copy of `flagged()` for its "try a thought" box; keep the rules the same.
 - New teams start with 6 sample thoughts (`sample: true`) so the wheel has something to spin.
 
 ## Architecture
@@ -31,6 +32,7 @@ Live site: https://goodvibesmachine.netlify.app (Netlify, deploys `main`). Data:
 ```
 public/                  static site (Netlify publish dir)
   index.html             landing page: create team, find team
+  admin.html             app admin (served at /admin): sign in, teams + stats, word filter
   team.html              the machine (served at /:slug)
   wheel.html             the wheel (served at /:slug/wheel)
   qrcode.js              QR code generator (qrcode-generator 2.0.4, MIT, Kazuhiko Arase) used by the wheel's + ADD sheet
@@ -53,6 +55,7 @@ netlify.toml             publish dir, function dir, /:slug and /:slug/wheel rewr
 - Rate limits (table `rate_hits`): 12 posts/min per IP, 40 moderator calls/min per IP and team, 5 team creations/min per IP, 60 slug checks/min.
 - **Moderator lockout:** every PIN try goes through `gv_mod_attempt` first (in `core.mjs`, `modGate`). 10 wrong PINs for a team within an hour, from any address, lock that team's moderator station for an hour, even with the right PIN (403). Visitors, the pile and the wheel keep working. A tab whose kept PIN gets a 401/403 signs itself out. Unlock early with the SQL in README.
 - Logo uploads: PIN checked before the body is read; PNG/JPG/WebP/SVG ≤ 2 MB; magic bytes verified; SVGs with scripts, event handlers or embeds refused. Stored at `logos/<slug>/logo-<time>.<ext>` in a public bucket the function creates on first upload; older files for the team are deleted.
+- **App admin auth:** the page posts email + password to `/api/admin/login`; the function signs in with Supabase Auth on a fresh client (never the shared database client, so its service-role session is untouched) and returns the access token. The page keeps it in sessionStorage and sends `Authorization: Bearer`. Every admin call re-verifies the token with Supabase (`auth.getUser`) and the email against `app_admins` (`gv_admin_check`, also inside each `gv_admin_*` function). `handle()` takes an `auth` adapter (`signIn`, `user`) so tests and `dev-server.mjs` use a fake.
 - Errors from SQL use `gv:<status>:<message>`; `core.mjs` turns them into HTTP responses. Messages are shown to users, so write them as friendly sentences.
 
 ### API
@@ -90,3 +93,4 @@ See the table in README.md. Pages call `API_BASE + '/api/...'` where `API_BASE =
 - 2026-12-17: Gear moved to bottom-right on the machine (Sound stays bottom-left). Wheel got a + ADD button with a QR sheet to the team's pile.
 - 2026-12-17: Wheel stage background fills any screen size; the wheel itself stays a centered 9:16 canvas.
 - 2026-12-18: Moderator lockout after 10 wrong PINs (1 hour). PIN length stays 4 to 12 for now; more hardening (CSP, longer PINs) maybe after the trial.
+- 2026-12-18: Added `/admin` for app admins (Supabase Auth, allowlist in `app_admins`): team list with stats and the word filter, now stored in the database.

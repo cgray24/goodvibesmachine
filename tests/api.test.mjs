@@ -5,30 +5,50 @@ import assert from 'node:assert/strict';
 import { handle, flagged, logoProblem } from '../netlify/lib/core.mjs';
 import { connect } from './pgdb.mjs';
 
-let db, ipN = 0;
+let db, ipN = 0, savedWords = null;
 // Stand-in for Supabase Storage.
 const files = new Map();
 const storage = {
   async upload(path, bytes, type) { files.set(path, { bytes, type }); return 'https://files.test/logos/' + path; },
   async removeOthers(folder, keep) { for (const k of [...files.keys()]) if (k.startsWith(folder + '/') && k !== keep) files.delete(k); },
 };
+// Stand-in for Supabase Auth: two accounts, only one of them listed in app_admins.
+const accounts = { 'boss-RUN@example.com': 'right-password', 'helper-RUN@example.com': 'other-password' };
+const tokens = new Map();
+const auth = {
+  async signIn(email, password) {
+    if (accounts[email] !== password) return null;
+    const token = 'tok-' + Math.random().toString(36).slice(2) + Date.now(); tokens.set(token, email); return { token, email, expiresAt: Date.now() + 3600e3 };
+  },
+  async user(token) { return tokens.get(token) || null; },
+};
 const run = Date.now().toString(36);
+for (const k of Object.keys(accounts)) { accounts[k.replace('RUN', run)] = accounts[k]; delete accounts[k]; }
+const boss = 'boss-' + run + '@example.com', helper = 'helper-' + run + '@example.com';
 const slugA = 'team-a-' + run, slugB = 'team-b-' + run;
 
-before(async () => { db = await connect(); });
+before(async () => {
+  db = await connect();
+  await db.client.query('reset role');
+  await db.client.query('insert into public.app_admins (email) values ($1) on conflict do nothing', [boss]);
+  await db.client.query('set role service_role');
+});
 after(async () => {
   await db.client.query('reset role');
   await db.client.query("delete from public.teams where slug like '%-" + run + "'");
   await db.client.query("delete from public.rate_hits");
+  await db.client.query('delete from public.app_admins where email = $1', [boss]);
+  if (savedWords) await db.client.query("update public.app_settings set value = $1 where key = 'blocklist'", [JSON.stringify(savedWords)]);
   await db.end();
 });
 
 // Each call gets its own address unless one is given, so rate limits don't trip by accident.
-async function call(method, path, { body, pin, ip, raw, type } = {}) {
+async function call(method, path, { body, pin, ip, raw, type, token } = {}) {
   const headers = { 'content-type': type || 'application/json' };
   if (pin) headers['x-mod-pin'] = pin;
+  if (token) headers.authorization = 'Bearer ' + token;
   const req = new Request('https://gv.test' + path, { method, headers, body: raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body) });
-  const res = await handle(req, { db, storage, ip: ip || 'ip' + (++ipN) });
+  const res = await handle(req, { db, storage, auth, ip: ip || 'ip' + (++ipN) });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null };
 }
@@ -193,6 +213,9 @@ test('the browser keys can read and call nothing', async () => {
     await assert.rejects(db.client.query('select * from public.teams'), /permission denied/);
     await assert.rejects(db.client.query('select * from public.notes'), /permission denied/);
     await assert.rejects(db.client.query("select public.gv_get_team('x')"), /permission denied/);
+    await assert.rejects(db.client.query('select * from public.app_admins'), /permission denied/);
+    await assert.rejects(db.client.query('select * from public.app_settings'), /permission denied/);
+    await assert.rejects(db.client.query("select public.gv_admin_teams('x@y.z')"), /permission denied/);
   }
   await db.client.query('reset role'); await db.client.query('set role service_role');
 });
@@ -228,4 +251,54 @@ test('logo upload', async () => {
   assert.equal([...files.keys()].filter(k => k.startsWith(slugB + '/')).length, 1, 'old logo removed');
   assert.equal((await call('POST', `/${slugB}/api/logo`, { raw: new Uint8Array([1, 2]), type: 'image/png', pin: '2222' })).status, 400);
   assert.equal((await call('POST', `/${slugB}/api/logo`, { raw: PNG, type: 'text/html', pin: '2222' })).status, 400);
+});
+
+test('app admin: sign in', async () => {
+  assert.equal((await call('POST', '/api/admin/login', { body: { email: boss, password: 'nope' } })).status, 401);
+  const notAdmin = await call('POST', '/api/admin/login', { body: { email: helper, password: 'other-password' } });
+  assert.equal(notAdmin.status, 403, 'a real account that is not in app_admins'); assert.match(notAdmin.body.error, /isn’t an app admin/);
+  const ok = await call('POST', '/api/admin/login', { body: { email: boss.toUpperCase(), password: 'right-password' } });
+  assert.equal(ok.status, 200); assert.equal(ok.body.email, boss); assert.ok(ok.body.token);
+  assert.equal((await call('GET', '/api/admin/me', { token: ok.body.token })).body.email, boss);
+  assert.equal((await call('GET', '/api/admin/me')).status, 401);
+  assert.equal((await call('GET', '/api/admin/teams', { token: 'tok-made-up-1234' })).status, 401);
+  const h = await auth.signIn(helper, 'other-password');
+  assert.equal((await call('GET', '/api/admin/teams', { token: h.token })).status, 403, 'a valid token for a non-admin');
+  const codes = [];
+  for (let i = 0; i < 11; i++) codes.push((await call('POST', '/api/admin/login', { ip: 'admin-guesser', body: { email: boss, password: 'x' + i } })).status);
+  assert.equal(codes.at(-1), 429);
+});
+
+test('app admin: teams and stats', async () => {
+  const { token } = await auth.signIn(boss, 'right-password');
+  const r = await call('GET', '/api/admin/teams', { token });
+  assert.equal(r.status, 200);
+  const a = r.body.teams.find(t => t.slug === slugA);
+  assert.ok(a && a.name && a.createdAt);
+  assert.equal(a.samples, 6);
+  assert.ok(a.thoughts >= 1 && a.thoughts === a.live + a.waiting + a.hidden);
+  assert.ok(a.last7 >= 1 && a.lastThoughtAt);
+  assert.ok(!('pinHash' in a) && !('pin_hash' in a), 'never the PIN');
+  assert.equal(r.body.totals.teams, r.body.teams.length);
+  assert.ok(r.body.totals.thoughts >= a.thoughts);
+});
+
+test('app admin: word filter', async () => {
+  const { token } = await auth.signIn(boss, 'right-password');
+  const g = await call('GET', '/api/admin/blocklist', { token });
+  assert.equal(g.status, 200); assert.ok(g.body.words.includes('hate'));
+  savedWords = g.body.words;
+  const p = await call('PUT', '/api/admin/blocklist', { token, body: { words: ['  Broccoli ', 'broccoli', 'cold  pizza', 'c++'] } });
+  assert.equal(p.status, 200);
+  assert.deepEqual(p.body.words, ['broccoli', 'c++', 'cold pizza']); assert.equal(p.body.updatedBy, boss);
+  // the new list is used for new thoughts right away (this server's cache is cleared on save)
+  const n1 = await call('POST', `/${slugB}/api/notes`, { body: { text: 'I love broccoli so much', buddyId: 'pip' } });
+  assert.equal(n1.body.flagged, true);
+  const n2 = await call('POST', `/${slugB}/api/notes`, { body: { text: 'I hate Mondays, honestly', buddyId: 'pip' } });
+  assert.equal(n2.body.flagged, false, 'hate was taken off the list');
+  assert.equal((await call('PUT', '/api/admin/blocklist', { token, body: { words: 'hate' } })).status, 400);
+  assert.equal((await call('PUT', '/api/admin/blocklist', { token, body: { words: ['x'.repeat(41)] } })).status, 400);
+  assert.equal((await call('PUT', '/api/admin/blocklist', { body: { words: [] } })).status, 401);
+  const back = await call('PUT', '/api/admin/blocklist', { token, body: { words: savedWords } });
+  assert.deepEqual(back.body.words, [...savedWords].sort());
 });

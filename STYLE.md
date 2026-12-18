@@ -70,9 +70,9 @@ Full art definitions are in `BUDDIES` in team.html and wheel.html. Draw them wit
 - Mobile first-class: check 390px wide. Sheets go edge to edge (16px padding), two-column fields stack.
 - Respect `prefers-reduced-motion`: stop the sunburst, bobbing and sparkles.
 
-## Holiday edition (Good Vibes All Year Long)
+## Holiday edition (Good Vibe Memories)
 
-Same show, dressed for the holidays: the purple sunburst stays, plus falling snow (canvas), a string of colored lights across the top (`#FF3B4E #3FCB7A #FFC531 #3D8BFF #FF6BD0 #FF8A1F`, ink outlines), a wooden table with a red/green tartan cloth, a snow cap and holly. Photos are white polaroids with ink outlines; notes are lined paper (`#FFF8E7 #FFF1A8 #DDF5E5 #FFE1E8 #E2EEFF`) with a strip of tape. Captions and notes use **GVHand** (Caveat). ADD A PHOTO is a red `.cta`, ADD A NOTE a green one. Copy says "memory" for an entry and "the table" for where they live.
+Same show, dressed for the holidays: the purple sunburst stays, plus falling snow (canvas), a string of colored lights across the top (`#FF3B4E #3FCB7A #FFC531 #3D8BFF #FF6BD0 #FF8A1F`, ink outlines), a wooden table with a red/green tartan cloth, a snow cap and holly, and little snow caps on the title's capitals. Each bulb's glow is centered on the glass and fades to transparent. Photos are white polaroids with ink outlines; notes are lined paper (`#FFF8E7 #FFF1A8 #DDF5E5 #FFE1E8 #E2EEFF`) with a strip of tape. A photo's optional note is a small sticky of the same paper tucked against the polaroid's right side, overlapping it a little. Captions and notes use **GVHand** (Caveat). ADD A PHOTO is a red `.cta`, ADD A NOTE a green one. Copy says "memory" for an entry and "the table" for where they live.
 
 ## Copy voice
 

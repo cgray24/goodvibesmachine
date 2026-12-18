@@ -37,7 +37,7 @@ function route(path) {
   if (path === '/') return 'index.html';
   if (/^\/admin\/?$/.test(path)) return 'admin.html';
   if (/^\/[^/]+\/wheel\/?$/.test(path)) return 'wheel.html';
-  if (/^\/[^/]+\/eoy\/?$/.test(path)) return 'eoy.html';
+  if (/^\/[^/]+\/memories\/?$/.test(path)) return 'memories.html';
   if (/^\/[^/.]+\/?$/.test(path)) return 'team.html';
   return path.slice(1);
 }
@@ -55,6 +55,8 @@ http.createServer(async (req, res) => {
     const f = files.get(url.pathname.slice(9)); if (!f) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'content-type': f.type }); return res.end(Buffer.from(f.bytes));
   }
+  const old = url.pathname.match(/^\/([^/]+)\/eoy\/?$/);       // old address, like the 301 in netlify.toml
+  if (old) { res.writeHead(301, { location: '/' + old[1] + '/memories' + url.search }); return res.end(); }
   const file = normalize(join(PUBLIC, route(url.pathname)));
   if (!file.startsWith(normalize(PUBLIC) + sep)) { res.writeHead(403); return res.end(); }
   try { const b = await readFile(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }); res.end(b); }

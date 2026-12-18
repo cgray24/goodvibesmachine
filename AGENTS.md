@@ -8,7 +8,7 @@ A team social game for sharing good news. Each team gets its own machine:
 
 - **The machine** (`/<team>`): teammates pick a gumball **buddy** and write a short good thought (3 to 140 characters). After DISPENSE, a ride animation follows the gumball through the machine into **the pile**, where anyone can tap a gumball to read it.
 - **The wheel** (`/<team>/wheel`): a game-show wheel of buddies for a TV or meeting. Spin it, the buddy you land on breaks out of its glass and reads a thought. **+ ADD** (top right) opens "Add a Good Thought" with a QR code to the team's pile so people in the room can add one from their phone. Each screen cycles through every thought before repeating (kept per screen in localStorage); this is intended.
-- **Good Vibes All Year Long** (`/<team>/eoy`): a holiday version of the show. Teammates add a **photo** (optional title, optional "who's in the photo") or a **note** (title, note, optional "submitted by"). A new memory pops up big, then zooms down onto **the table** (plaid tablecloth, snow, string of lights, holly). Everything is laid out to fit on the table at once (`computeLayout`), so items get small as the table fills; they only need to be tappable. Tapping one opens a close-up: photos as a polaroid (title on top, who's in it at the bottom, handwritten), notes on lined paper. **PLAY** (top left) lifts each memory off the table in turn, holds it (7 s for photos, longer for long notes), puts it back and moves on; it asks for full screen (skip with `?nofs=1`). **+ ADD** (top right) is the "Share a Memory" QR sheet. The gear (bottom right) opens a separate moderator station with the team PIN: WAITING/LIVE/HIDDEN plus one setting, add right away (`auto`, the filter still holds flagged ones) or hold for approval (`pre`). `window.eoy` is a test hook (`state`, `open(i)`, `close`, `play`, `stop`).
+- **Good Vibe Memories** (`/<team>/memories`; the old `/<team>/eoy` 301-redirects there): a holiday version of the show. Teammates add a **photo** (optional title, optional "who's in the photo") or a **note** (title, note, optional "submitted by"). A new memory pops up big, then zooms down onto **the table** (plaid tablecloth, snow, string of lights, holly). Everything is laid out to fit on the table at once (`computeLayout`), so items get small as the table fills; they only need to be tappable. Tapping one opens a close-up: photos as a polaroid (title on top, who's in it at the bottom, handwritten), notes on lined paper. **PLAY** (top left) lifts each memory off the table in turn, holds it (7 s for photos, longer for long notes), puts it back and moves on; it asks for full screen (skip with `?nofs=1`). **+ ADD** (top right) is the "Share a Memory" QR sheet. The gear (bottom right) opens a separate moderator station with the team PIN: WAITING/LIVE/HIDDEN, EDIT to fix the text (title, note, who's in it, submitted by; not the photo), plus one setting, add right away (`auto`, the filter still holds flagged ones) or hold for approval (`pre`). `window.eoy` is a test hook (`state`, `open(i)`, `close`, `play`, `stop`).
 - **The landing page** (`/`): "Create your team" and "Already have a team?".
 - **App admin** (`/admin`, not linked anywhere): for the people who run the whole app. Supabase Auth email + password; only emails in `app_admins` get in. Tabs: **Teams** (totals and every team with its numbers, search and sort) and **Word filter** (edit the list every team uses, with a "try a thought" box). More admin features will land here.
 
@@ -20,7 +20,7 @@ Live site: https://goodvibesmachine.netlify.app (Netlify, deploys `main`). Data:
 - The PIN is the only admin credential for now. There's no PIN reset in the UI; see README for the SQL. Supabase Auth may replace it later.
 - In the **moderator station** (MODERATOR button on the machine), with the PIN:
   - New-thought policy: `auto` publish but hold what the filter flags (default), `pre` hold everything for review, `post` publish everything.
-  - Review tabs WAITING / LIVE / HIDDEN: approve, hide (`rejected`), delete.
+  - Review tabs WAITING / LIVE / HIDDEN: approve, hide (`rejected`), edit (fix a typo in the text), delete.
   - **Entries** open or closed. Closed: the API refuses new thoughts with 423 and the machine shows a "closed" note; the pile and wheel keep working.
   - Change name, PIN, logo (upload a file or paste a link). LOGOUT (next to close) signs out.
   - Layout: two tabs, **Thoughts** (help text + WAITING/LIVE/HIDDEN filters + list) and **Settings** (Name, Logo, Thought entries Open/Closed, New thoughts policy, Change PIN).
@@ -36,11 +36,11 @@ public/                  static site (Netlify publish dir)
   admin.html             app admin (served at /admin): sign in, teams + stats, word filter
   team.html              the machine (served at /:slug)
   wheel.html             the wheel (served at /:slug/wheel)
-  eoy.html               Good Vibes All Year Long (served at /:slug/eoy); plain HTML/CSS/DOM, no canvas art
+  memories.html          Good Vibe Memories (served at /:slug/memories; /:slug/eoy redirects); plain HTML/CSS/DOM, no canvas art
   qrcode.js              QR code generator (qrcode-generator 2.0.4, MIT, Kazuhiko Arase) used by the wheel's + ADD sheet
   gv-team.js             shared by machine + wheel: loads the team, tab title, logo, "No team here" card
   fonts/                 GVDisplay, GVCond, GVUI (woff2; also embedded as base64 in team.html and wheel.html);
-                         Caveat-500/700 = GVHand, the handwriting on eoy.html (SIL OFL, Caveat-OFL.txt)
+                         Caveat-500/700 = GVHand, the handwriting on memories.html (SIL OFL, Caveat-OFL.txt)
 netlify/functions/api.mjs  the only server code: Supabase client, Storage adapter, routes /api/* and /:slug/api/*
 netlify/lib/core.mjs     all API logic, no Netlify/Supabase imports (so it is testable)
 supabase/migrations/     tables, RLS, gv_* SQL functions
@@ -99,3 +99,4 @@ See the table in README.md. Pages call `API_BASE + '/api/...'` where `API_BASE =
 - 2026-12-18: Added Good Vibes All Year Long (`/:slug/eoy`): photos and notes on a Christmas table, close-ups, play mode, QR sheet, its own add-right-away / hold-for-approval setting (`teams.eoy_policy`). Not linked from the other pages yet.
 - 2026-12-18: Moderator lockout after 10 wrong PINs (1 hour). PIN length stays 4 to 12 for now; more hardening (CSP, longer PINs) maybe after the trial.
 - 2026-12-18: Added `/admin` for app admins (Supabase Auth, allowlist in `app_admins`): team list with stats and the word filter, now stored in the database.
+- 2026-12-18: Year-long page renamed Good Vibe Memories and moved to `/:slug/memories` (`eoy.html` → `memories.html`; `eoy_policy`, `gv-eoy-local` and `window.eoy` keep their names). Moderators can edit the text of thoughts and memories (`gv_edit_note`, `gv_edit_memory`). Title snow is small caps on G, V, M; each bulb's glow is a radial gradient centered on the glass.

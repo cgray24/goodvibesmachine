@@ -6,7 +6,7 @@
   node_bundler = "esbuild"
 
 # Team pages: /acme is the machine (write a thought), /acme/wheel is the wheel,
-# /acme/eoy is Good Vibes All Year Long (photos and notes from the year).
+# /acme/memories is Good Vibe Memories (photos and notes from the year); its old address /acme/eoy redirects there.
 # The API lives at /api/* and /:slug/api/* (see netlify/functions/api.mjs), which wins over these.
 # The app admin page (no link to it anywhere; admins know the address).
 [[redirects]]
@@ -30,14 +30,24 @@
   status = 200
 
 [[redirects]]
-  from = "/:slug/eoy"
-  to = "/eoy.html"
+  from = "/:slug/memories"
+  to = "/memories.html"
   status = 200
 
 [[redirects]]
-  from = "/:slug/eoy/"
-  to = "/eoy.html"
+  from = "/:slug/memories/"
+  to = "/memories.html"
   status = 200
+
+[[redirects]]
+  from = "/:slug/eoy"
+  to = "/:slug/memories"
+  status = 301
+
+[[redirects]]
+  from = "/:slug/eoy/"
+  to = "/:slug/memories"
+  status = 301
 
 [[redirects]]
   from = "/:slug"

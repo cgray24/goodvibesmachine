@@ -126,6 +126,17 @@ test('moderator: PIN, settings, review', async () => {
   assert.equal((await call('DELETE', `/${slugA}/api/notes/${held.id}`, { pin: '1111' })).status, 404);
 });
 
+test('moderator: fix a typo in a good thought', async () => {
+  const n = (await call('POST', `/${slugA}/api/notes`, { body: { text: 'We shiped the new thing!', buddyId: 'zest' } })).body;
+  assert.equal((await call('PATCH', `/${slugA}/api/notes/${n.id}`, { body: { text: 'We shipped the new thing!' } })).status, 401);
+  assert.equal((await call('PATCH', `/${slugB}/api/notes/${n.id}`, { pin: '2222', body: { text: 'Hijacked' } })).status, 404, "B can't edit A's vibes");
+  assert.equal((await call('PATCH', `/${slugA}/api/notes/${n.id}`, { pin: '1111', body: { text: 'no' } })).status, 400);
+  assert.equal((await call('PATCH', `/${slugA}/api/notes/${n.id}`, { pin: '1111', body: {} })).status, 400);
+  const r = await call('PATCH', `/${slugA}/api/notes/${n.id}`, { pin: '1111', body: { text: '  We   shipped the new thing! ' } });
+  assert.equal(r.status, 200); assert.equal(r.body.text, 'We shipped the new thing!'); assert.equal(r.body.status, n.status, 'status unchanged');
+  assert.equal((await call('GET', `/${slugA}/api/notes`)).body.find(x => x.id === n.id).text, 'We shipped the new thing!');
+});
+
 test('policies: hold everything, publish everything', async () => {
   await call('PUT', `/${slugA}/api/settings`, { pin: '1111', body: { policy: 'pre' } });
   assert.equal((await call('POST', `/${slugA}/api/notes`, { body: { text: 'A lovely clean thought', buddyId: 'mallow' } })).body.status, 'pending');
@@ -370,6 +381,20 @@ test('memories: approval policy and moderation', async () => {
   assert.equal((await call('PATCH', `/${slugB}/api/memories/${held.body.id}`, { pin: '1111', body: { status: 'approved' } })).status, 401);
   assert.equal((await call('PATCH', `/${slugB}/api/memories/${held.body.id}`, { pin: '2222', body: { status: 'approved' } })).body.status, 'approved');
   assert.ok((await call('GET', `/${slugB}/api/memories`)).body.some(m => m.id === held.body.id));
+
+  // small text fixes
+  const id = held.body.id, edit = (body, pin = '2222') => call('PATCH', `/${slugB}/api/memories/${id}`, { pin, body });
+  assert.equal((await edit({ title: 'Hacked' }, '1111')).status, 401);
+  assert.equal((await edit({ title: '' })).status, 400, 'a note keeps a title');
+  assert.equal((await edit({ body: 'x' })).status, 400);
+  assert.equal((await edit({ title: 'x'.repeat(81) })).status, 400);
+  const e = await edit({ title: ' Worth  the wait ', body: 'Needed a look first\n\n\n\nand got one', author: 'Jo' });
+  assert.equal(e.status, 200);
+  assert.deepEqual([e.body.title, e.body.body, e.body.author, e.body.status], ['Worth the wait', 'Needed a look first\n\nand got one', 'Jo', 'approved']);
+  const pic = (await call('GET', `/${slugB}/api/memories`)).body.find(m => m.kind === 'photo');
+  const pe = await call('PATCH', `/${slugB}/api/memories/${pic.id}`, { pin: '2222', body: { title: '', people: 'Sam and Lee', body: 'ignored' } });
+  assert.equal(pe.status, 200); assert.equal(pe.body.title, ''); assert.equal(pe.body.people, 'Sam and Lee'); assert.equal(pe.body.body, '');
+  assert.equal(pe.body.photoUrl, pic.photoUrl, 'the photo stays');
 
   const photo = (await call('GET', `/${slugB}/api/memories`)).body.find(m => m.kind === 'photo');
   assert.equal((await call('DELETE', `/${slugB}/api/memories/${photo.id}`, { pin: '2222' })).status, 204);

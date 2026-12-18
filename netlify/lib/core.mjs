@@ -10,16 +10,16 @@
 //   GET    /:slug/api/team                  { slug, name, logoUrl, locked }
 //   GET    /:slug/api/notes                 approved vibes; waiting ones blanked (a PIN shows all)
 //   POST   /:slug/api/notes  { text, buddyId }
-//   PATCH  /:slug/api/notes/:id  { status }                       (moderator)
+//   PATCH  /:slug/api/notes/:id  { status?, text? }               (moderator; text fixes a typo)
 //   DELETE /:slug/api/notes/:id                                   (moderator)
 //   GET    /:slug/api/settings                                    (moderator; also how a page checks a PIN)
 //   PUT    /:slug/api/settings  { policy?, pin?, locked?, logoUrl?, name? }   (moderator)
 //   POST   /:slug/api/logo   raw image bytes, content-type image/png|jpeg|webp|svg+xml, up to 2 MB (moderator)
-// Good Vibes All Year Long (the page at /:slug/eoy)
+// Good Vibe Memories (the page at /:slug/memories)
 //   GET    /:slug/api/memories               what's on the table, oldest first (a PIN shows waiting and hidden ones too)
 //   POST   /:slug/api/memories  note: JSON { kind: 'note', title, body, author? }
 //                               photo: multipart form { kind: 'photo', title?, people?, width?, height?, photo, thumb? }
-//   PATCH  /:slug/api/memories/:id  { status }                    (moderator)
+//   PATCH  /:slug/api/memories/:id  { status?, title?, body?, people?, author? }  (moderator)
 //   DELETE /:slug/api/memories/:id                                (moderator)
 //   GET    /:slug/api/memories/settings                           (moderator) { ...team, eoyPolicy }
 //   PUT    /:slug/api/memories/settings  { eoyPolicy: 'auto'|'pre' }  (moderator)
@@ -279,8 +279,13 @@ export async function handle(req, { db, storage, auth, ip = '' }) {
         return json(200, await db.rpc('gv_update_memory_settings', { p_slug: slug, p_pin: pin, p_patch: patch }));
       }
       if (memId && method === 'PATCH') {
-        const b = await readBody(req);
-        return json(200, await db.rpc('gv_set_memory_status', { p_slug: slug, p_pin: pin, p_id: memId, p_status: String(b.status ?? '') }));
+        const b = await readBody(req), edit = {};
+        for (const k of ['title', 'body', 'people', 'author']) if (b[k] !== undefined) edit[k] = String(b[k] ?? '');
+        if (!Object.keys(edit).length && b.status === undefined) return fail(400, 'Nothing to change.');
+        let m;
+        if (Object.keys(edit).length) m = await db.rpc('gv_edit_memory', { p_slug: slug, p_pin: pin, p_id: memId, p: edit });
+        if (b.status !== undefined) m = await db.rpc('gv_set_memory_status', { p_slug: slug, p_pin: pin, p_id: memId, p_status: String(b.status ?? '') });
+        return json(200, m);
       }
       if (memId && method === 'DELETE') {
         const r = await db.rpc('gv_delete_memory', { p_slug: slug, p_pin: pin, p_id: memId });
@@ -302,7 +307,11 @@ export async function handle(req, { db, storage, auth, ip = '' }) {
     }
     if (noteId && method === 'PATCH') {
       const b = await readBody(req);
-      return json(200, await db.rpc('gv_set_note_status', { p_slug: slug, p_pin: pin, p_id: noteId, p_status: String(b.status ?? '') }));
+      if (b.text === undefined && b.status === undefined) return fail(400, 'Nothing to change.');
+      let n;
+      if (b.text !== undefined) n = await db.rpc('gv_edit_note', { p_slug: slug, p_pin: pin, p_id: noteId, p_text: String(b.text ?? '') });
+      if (b.status !== undefined) n = await db.rpc('gv_set_note_status', { p_slug: slug, p_pin: pin, p_id: noteId, p_status: String(b.status ?? '') });
+      return json(200, n);
     }
     if (noteId && method === 'DELETE') {
       await db.rpc('gv_delete_note', { p_slug: slug, p_pin: pin, p_id: noteId });

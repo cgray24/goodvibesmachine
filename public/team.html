@@ -242,6 +242,13 @@ body.riding .corner { display: none; }
 .row .btns button { border: 3px solid var(--ink); border-radius: 999px; padding: 6px 14px 5px; font: 800 13px GVUI, sans-serif; background: #fff; box-shadow: 0 3px 0 var(--ink); }
 .row .btns .ok { background: #7CE06A; }
 .row .btns .no { background: #FFD3DD; }
+.row .btns .ed { background: #FFE69A; }
+.row .btns button:disabled { opacity: .6; }
+.row .edit-wrap { position: relative; }
+.row .edit-box { display: block; width: 100%; resize: vertical; min-height: 76px; padding: 9px 12px 22px; border: 4px solid var(--ink); border-radius: 14px;
+  background: #fff; font: 600 16px/1.35 GVUI, sans-serif; color: var(--ink); box-shadow: inset 0 4px 0 rgba(29,11,54,.07); }
+.row .edit-box:focus { outline: none; box-shadow: inset 0 4px 0 rgba(29,11,54,.07), 0 0 0 4px var(--gold); }
+.row .edit-count { position: absolute; right: 12px; bottom: 7px; font: 700 12px GVUI, sans-serif; color: var(--muted); }
 .badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; border: 2px solid var(--ink); font: 800 11px GVUI, sans-serif; letter-spacing: .08em; }
 .badge.approved { background: #CFF5C8; } .badge.pending { background: #FFE69A; } .badge.rejected { background: #FFD3DD; }
 .empty { padding: 26px; text-align: center; font: 700 15px GVUI, sans-serif; color: var(--muted); }
@@ -901,6 +908,10 @@ async function addNote(text, buddy) {
 async function setStatus(id, status) {
   if (REMOTE) { await api('/api/notes/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ status }) }); await pullRemote(); return; }
   const all = readAll() || SEEDS.slice(); const n = all.find(x => String(x.id) === id); if (n) { n.status = status; writeAll(all); }
+}
+async function editNote(id, text) {
+  if (REMOTE) { await api('/api/notes/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ text }) }); await pullRemote(); return; }
+  const all = readAll() || SEEDS.slice(); const n = all.find(x => String(x.id) === id); if (n) { n.text = text; writeAll(all); }
 }
 async function removeNote(id) {
   if (REMOTE) { await api('/api/notes/' + encodeURIComponent(id), { method: 'DELETE' }); await pullRemote(); return; }
@@ -2080,9 +2091,31 @@ function renderAdmin() {
     const sid = String(n.id);
     if (modTab !== 'approved') add('APPROVE', 'ok', () => after(setStatus(sid, 'approved')));
     if (modTab !== 'rejected') add('HIDE', 'no', () => after(setStatus(sid, 'rejected')));
+    add('EDIT', 'ed', () => editRow(row, p, btns, n));
     add('DELETE', '', () => { if (confirm('Delete this thought for good? This can’t be undone.')) after(removeNote(sid)); });
     row.append(btns); list.append(row);
   });
+  // EDIT swaps the text for a box to fix a typo; the buddy and status stay the same.
+  function editRow(row, p, btns, n) {
+    const box = document.createElement('textarea'); box.className = 'edit-box'; box.maxLength = 140; box.rows = 3; box.value = n.text;
+    box.setAttribute('aria-label', 'Edit this good thought');
+    const count = document.createElement('span'); count.className = 'edit-count';
+    const upd = () => { count.textContent = box.value.length + '/140'; }; box.addEventListener('input', upd); upd();
+    const wrap = document.createElement('div'); wrap.className = 'edit-wrap'; wrap.append(box, count);
+    p.replaceWith(wrap); btns.textContent = '';
+    const save = document.createElement('button'); save.type = 'button'; save.className = 'ok'; save.textContent = 'SAVE';
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'CANCEL'; cancel.addEventListener('click', renderAdmin);
+    save.addEventListener('click', () => {
+      const text = box.value.replace(/\s+/g, ' ').trim();
+      if (text.length < 3) { showToast('A good thought is 3 to 140 characters.'); box.focus(); return; }
+      if (text === n.text) return renderAdmin();
+      save.disabled = true;
+      Promise.resolve(editNote(String(n.id), text)).then(() => { sfx.click(); buildPile(); renderAdmin(); showToast('Saved.'); })
+        .catch(err => { save.disabled = false; showToast(err.message); });
+    });
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save.click(); } });
+    btns.append(save, cancel); box.focus(); box.setSelectionRange(box.value.length, box.value.length);
+  }
   function after(job) { Promise.resolve(job).then(() => { sfx.click(); buildPile(); renderAdmin(); }).catch(err => showToast(err.message)); }
 }
 

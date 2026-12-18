@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2A1060">
-<title>Good Vibes All Year Long</title>
+<title>Good Vibe Memories</title>
 <link rel="preload" href="/fonts/GVDisplay.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/Caveat-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -38,7 +38,7 @@ button:focus-visible, input:focus-visible, a:focus-visible, textarea:focus-visib
 @keyframes pop { from { transform: scale(.88); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-@keyframes glow { 0%, 100% { opacity: .55; } 50% { opacity: .1; } }
+@keyframes glow { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 
 /* ---------- string of Christmas lights along the top ---------- */
 .lights { position: fixed; left: 0; top: 0; width: 100%; height: 46px; z-index: 7; pointer-events: none; overflow: visible; }
@@ -59,9 +59,10 @@ header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center
 .show { font-family: GVDisplay, "Arial Black", sans-serif; font-weight: 900; color: var(--gold);
   -webkit-text-stroke: .16em var(--ink); paint-order: stroke fill; text-shadow: 0 .08em 0 var(--ink); }
 h1 { margin: 8px 0 0; font-size: clamp(26px, 4.2vw, 56px); line-height: 1; letter-spacing: .01em; }
+/* little caps of snow on the capital letters, with a drip or two hanging over the edge */
+h1 .w { white-space: nowrap; }
 h1 .snowy { position: relative; display: inline-block; }
-h1 .snowy::before { content: ''; position: absolute; left: .06em; right: .02em; top: -.12em; height: .2em; background: #fff;
-  border: 3px solid var(--ink); border-radius: 99px 99px 40% 60% / 99px 99px 60% 40%; transform: rotate(-4deg); }
+h1 .snowtop { position: absolute; left: -.07em; width: calc(100% + .1em); top: -.07em; height: .34em; overflow: visible; pointer-events: none; }
 
 .cta { font: 900 22px/1 GVDisplay, "Arial Black", sans-serif; letter-spacing: .02em; color: #fff;
   -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; white-space: nowrap;
@@ -256,7 +257,18 @@ body.playing .app header, body.playing .dock { visibility: hidden; }
 .row .meta { font: 700 12px GVUI, sans-serif; color: var(--muted); letter-spacing: .06em; }
 .row .btns { grid-column: 2; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .row .btns button { border: 3px solid var(--ink); border-radius: 999px; padding: 6px 14px 5px; font: 800 13px GVUI, sans-serif; background: #fff; box-shadow: 0 3px 0 var(--ink); }
-.row .btns .ok { background: #7CE06A; } .row .btns .no { background: #FFD3DD; }
+.row .btns .ok { background: #7CE06A; } .row .btns .no { background: #FFD3DD; } .row .btns .ed { background: #FFE69A; }
+.row .btns button:disabled { opacity: .6; }
+.row.editing .thumb { grid-row: span 1; }
+.edit { grid-column: 2; display: grid; gap: 10px; }
+.edit .ef { display: block; }
+.edit .ef:focus-within { outline: none; }
+.edit .ef > span { display: block; margin: 0 0 5px 2px; font: 800 12px GVUI, sans-serif; letter-spacing: .14em; color: var(--muted); }
+.edit .input { font-size: 16px; padding: 9px 12px 8px; border-radius: 14px; }
+.edit textarea.input { min-height: 96px; }
+.edit .msg { margin: 0; min-height: 0; }
+.edit .msg:empty { display: none; }
+.edit .btns { grid-column: auto; margin-top: 0; }
 .badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; border: 2px solid var(--ink); font: 800 11px GVUI, sans-serif; letter-spacing: .08em; }
 .badge.flag { background: #FFD3DD; }
 .empty { padding: 26px; text-align: center; font: 700 15px GVUI, sans-serif; color: var(--muted); }
@@ -291,6 +303,7 @@ body.playing .app header, body.playing .dock { visibility: hidden; }
   .mod h2 { margin: 52px 0 12px; font-size: 26px; }
   .mod .logout { padding: 9px 14px 8px; font-size: 12px; }
   .set-row { grid-template-columns: 1fr; } .set-row .help2 { grid-column: 1; }
+  .row.editing .edit { grid-column: 1 / -1; }
   .playbar { gap: 6px; padding: 6px 8px; }
   .playbar .pos { min-width: 54px; font-size: 17px; }
 }
@@ -312,7 +325,7 @@ body.playing .app header, body.playing .dock { visibility: hidden; }
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg><span class="lbl">PLAY</span></button>
     <div class="title">
       <span class="ribbon" id="team-ribbon">GOOD VIBES</span>
-      <h1 class="show"><span class="snowy">Good</span> Vibes All Year Long</h1>
+      <h1 class="show" aria-label="Good Vibe Memories"><span class="w"><span class="snowy">G<svg class="snowtop" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><use href="#snowtop"/></svg></span>ood</span> <span class="w"><span class="snowy">V<svg class="snowtop" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><use href="#snowtop"/></svg></span>ibe</span> <span class="w"><span class="snowy">M<svg class="snowtop" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><use href="#snowtop"/></svg></span>emories</span></h1>
     </div>
     <button class="gv-add" id="share" type="button" aria-haspopup="dialog" aria-controls="qr">+ ADD</button>
   </header>
@@ -345,6 +358,12 @@ body.playing .app header, body.playing .dock { visibility: hidden; }
       <path fill="none" stroke="#1B6B3A" stroke-width="2.4" stroke-linecap="round" d="M50 38 C60 38 72 40 84 40"/>
       <circle fill="#D7263D" stroke="#1d0b36" stroke-width="3" cx="42" cy="46" r="8"/><circle fill="#D7263D" stroke="#1d0b36" stroke-width="3" cx="55" cy="47" r="8"/><circle fill="#D7263D" stroke="#1d0b36" stroke-width="3" cx="48" cy="35" r="8"/>
       <circle fill="#fff" cx="39" cy="43" r="2"/><circle fill="#fff" cx="52" cy="44" r="2"/><circle fill="#fff" cx="45" cy="32" r="2"/>
+    </g>
+    <linearGradient id="snowshade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#D6E6FF"/></linearGradient>
+    <g id="snowtop">
+      <path fill="url(#snowshade)" stroke="#1d0b36" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"
+        d="M5 24 C1 14 14 6 30 9 C40 0 62 0 72 7 C86 3 99 12 96 22 C95 27 91 27 87 27 C85 28 85 35 80 35 C75 35 76 28 71 28 L45 28 C41 29 42 38 36 38 C30 38 32 29 27 28 C18 28 7 29 5 24 Z"/>
+      <path fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke" d="M30 14 C37 10 45 9 52 11"/>
     </g>
   </defs>
 </svg>
@@ -464,8 +483,8 @@ body.playing .app header, body.playing .dock { visibility: hidden; }
 <script>
 'use strict';
 /* ================================================================== *
- *  Good Vibes All Year Long: photos and notes from the year on a holiday table.
- *  Served at /<team>/eoy. Opened as a local file it keeps memories in this browser.
+ *  Good Vibe Memories: photos and notes from the year on a holiday table.
+ *  Served at /<team>/memories (the old /<team>/eoy redirects here). Opened as a local file it keeps memories in this browser.
  * ================================================================== */
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -555,7 +574,7 @@ let firstDeal = true, geo = { w: 0 };
 
 function buildItem(m) {
   const b = document.createElement('button');
-  b.type = 'button'; b.className = 'item ' + m.kind; b.dataset.id = m.id; b.setAttribute('role', 'listitem');
+  b.type = 'button'; b.className = 'item ' + m.kind; b.dataset.id = m.id; b.dataset.sig = sigOf(m); b.setAttribute('role', 'listitem');
   b.style.setProperty('--r', ((rnd(m.id, 'r') - .5) * 16).toFixed(1) + 'deg');
   if (m.kind === 'photo') {
     b.setAttribute('aria-label', 'Photo' + (m.title ? ': ' + m.title : '') + (m.people ? '. With ' + m.people : ''));
@@ -573,6 +592,7 @@ function buildItem(m) {
   b.addEventListener('click', () => openView(m.id));
   return b;
 }
+const sigOf = (m) => [m.title, m.body, m.people, m.author].join('\u0001');     // changes when a moderator edits the text
 function cssUrl(u) { return u ? 'url("' + String(u).replace(/["\\\n]/g, encodeURIComponent) + '")' : ''; }
 
 // Fit every memory on the table: try each column count, keep the one that gives the biggest items.
@@ -608,6 +628,10 @@ function layout() {
 function syncTable(opts = {}) {
   const keep = new Set(MEMS.map(m => m.id));
   for (const [id, el] of els) if (!keep.has(id)) { el.remove(); els.delete(id); }
+  MEMS.forEach(m => {                       // a moderator fixed the text: swap in a fresh card at the same spot
+    const old = els.get(m.id); if (!old || old.dataset.sig === sigOf(m)) return;
+    const el = buildItem(m); el.style.cssText = old.style.cssText; old.replaceWith(el); els.set(m.id, el);
+  });
   const fresh = [];
   MEMS.forEach(m => { if (!els.has(m.id)) { const el = buildItem(m); els.set(m.id, el); itemsBox.append(el); fresh.push(el); } });
   // keep DOM order = table order so tabbing goes through the year
@@ -632,7 +656,7 @@ async function refresh() {
     const list = await fetchTable();
     const before = new Set(MEMS.map(m => m.id));
     const added = list.filter(m => !before.has(m.id)).length;
-    const changed = added || list.length !== MEMS.length || list.some((m, i) => MEMS[i]?.id !== m.id);
+    const changed = added || list.length !== MEMS.length || list.some((m, i) => MEMS[i]?.id !== m.id || sigOf(MEMS[i]) !== sigOf(m));
     MEMS = list; if (changed) syncTable();
     if (added && before.size && !firstLoad) toast(added === 1 ? 'A new memory just landed on the table!' : added + ' new memories just landed on the table!', true);
   } catch (e) { if (e.status === 404) return; }
@@ -839,7 +863,7 @@ document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click
 document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => b.dataset.open === 'photo' ? openPhoto() : openNote()));
 
 function pageUrl() {
-  if (/^https?:$/.test(location.protocol)) return location.origin + (TEAM_SLUG ? '/' + TEAM_SLUG + '/eoy' : location.pathname);
+  if (/^https?:$/.test(location.protocol)) return location.origin + (TEAM_SLUG ? '/' + TEAM_SLUG + '/memories' : location.pathname);
   return location.href.split('#')[0];
 }
 $('share').addEventListener('click', () => {
@@ -1021,9 +1045,54 @@ function renderMod() {
     const add = (label, cls, fn) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = label; if (cls) x.className = cls; x.addEventListener('click', fn); btns.append(x); };
     if (modTab !== 'approved') add('APPROVE', 'ok', () => act(m.id, 'approved'));
     if (modTab !== 'rejected') add('HIDE', 'no', () => act(m.id, 'rejected'));
+    add('EDIT', 'ed', () => editRow(row, m));
     add('DELETE', '', () => { if (confirm('Delete this memory for good? This can’t be undone.')) act(m.id, null); });
     row.append(th, h); if (p.textContent) row.append(p); row.append(meta, btns); list.append(row);
   });
+}
+// EDIT turns the row into a small form for fixing typos. The photo itself stays as it is.
+function editRow(row, m) {
+  const fields = m.kind === 'photo'
+    ? [['title', 'TITLE', 80, 'input'], ['people', 'WHO’S IN THE PHOTO', 120, 'input']]
+    : [['title', 'TITLE', 80, 'input'], ['body', 'NOTE', 600, 'textarea'], ['author', 'SUBMITTED BY', 60, 'input']];
+  const form = document.createElement('form'); form.className = 'edit';
+  const inputs = {};
+  fields.forEach(([k, label, max, tag]) => {
+    const f = document.createElement('label'); f.className = 'ef';
+    const l = document.createElement('span'); l.textContent = label;
+    const c = document.createElement('span'); c.className = 'count';
+    const i = document.createElement(tag); i.className = 'input'; i.maxLength = max; i.value = m[k] || '';
+    if (tag === 'input') i.type = 'text'; else i.rows = 4;
+    const upd = () => { c.textContent = i.value.length + '/' + max; }; i.addEventListener('input', upd); upd();
+    l.append(c); f.append(l, i); form.append(f); inputs[k] = i;
+  });
+  const msg = document.createElement('p'); msg.className = 'msg'; msg.setAttribute('role', 'status');
+  const btns = document.createElement('div'); btns.className = 'btns';
+  const save = document.createElement('button'); save.type = 'submit'; save.className = 'ok'; save.textContent = 'SAVE';
+  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.textContent = 'CANCEL'; cancel.addEventListener('click', renderMod);
+  btns.append(save, cancel); form.append(msg, btns);
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const patch = {}; for (const k in inputs) { const v = inputs[k].value.trim(); if (v !== (m[k] || '')) patch[k] = v; }
+    if (m.kind === 'note' && !inputs.title.value.trim()) { msg.textContent = 'A note needs a title.'; inputs.title.focus(); return; }
+    if (m.kind === 'note' && inputs.body.value.trim().length < 3) { msg.textContent = 'A note is 3 to 600 characters.'; inputs.body.focus(); return; }
+    if (!Object.keys(patch).length) return renderMod();
+    save.disabled = true;
+    try { await edit(m.id, patch); toast('Saved.', true); }
+    catch (err) { msg.textContent = err.message; save.disabled = false; }
+  });
+  row.querySelectorAll(':scope > :not(.thumb)').forEach(el => el.remove());
+  row.classList.add('editing'); row.append(form);
+  (inputs.body || inputs.title).focus();
+}
+async function edit(id, patch) {
+  if (!API_BASE) local.save(local.all().map(m => m.id === id ? { ...m, ...patch } : m));
+  else {
+    try { await api('/memories/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(patch) }); }
+    catch (err) { if (err.status === 401 || err.status === 403) { setModPin(''); $('admin').hidden = true; toast(err.message); } throw err; }
+  }
+  await loadMod();
+  MEMS = (modList || []).filter(m => m.status === 'approved'); syncTable();
 }
 async function act(id, status) {
   try {
@@ -1072,14 +1141,17 @@ function drawLights() {
       const y = (1 - t) * (1 - t) * 4 + 2 * (1 - t) * t * (4 + sag * 2) + t * t * 4;
       const c = LIGHT_COLORS[k % LIGHT_COLORS.length], delay = ((k * 0.37) % 1.6).toFixed(2), tilt = ((t - .5) * -40).toFixed(0);
       bulbs += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${tilt})">` +
-        `<circle class="halo" r="15" fill="${c}" style="animation-delay:-${delay}s"/>` +
+        `<circle class="halo" cy="14" r="26" fill="url(#glow${k % LIGHT_COLORS.length})" style="animation-delay:-${delay}s"/>` +
         `<rect class="cap" x="-4.5" y="-2" width="9" height="7" rx="2"/>` +
         `<path class="bulb" d="M0 4 C7 6 8 16 0 23 C-8 16 -7 6 0 4 Z" fill="${c}" style="animation-delay:-${delay}s"/>` +
         `<path d="M-2.5 9 C-4 12 -4 15 -2.5 17" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/></g>`;
       k++;
     }
   }
-  svg.innerHTML = `<path class="wire" d="${wire}"/>` + bulbs;
+  // Each bulb's glow is centered on the glass and fades out to nothing.
+  const glows = LIGHT_COLORS.map((c, i) => `<radialGradient id="glow${i}"><stop offset="0" stop-color="${c}" stop-opacity=".95"/>` +
+    `<stop offset=".35" stop-color="${c}" stop-opacity=".5"/><stop offset=".7" stop-color="${c}" stop-opacity=".14"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('');
+  svg.innerHTML = `<defs>${glows}</defs><path class="wire" d="${wire}"/>` + bulbs;
 }
 drawLights(); addEventListener('resize', drawLights);
 
@@ -1117,7 +1189,7 @@ addEventListener('resize', () => { if (current) { const f = current.card.querySe
 (window.GV_TEAM || Promise.resolve(null)).then(team => {
   if (!team) return;
   $('team-ribbon').textContent = team.name;
-  document.title = team.name + ' · Good Vibes All Year Long';
+  document.title = team.name + ' · Good Vibe Memories';
 }).catch(() => {});
 if (!API_BASE) $('team-ribbon').textContent = 'THIS BROWSER ONLY';
 window.ready = Promise.all([

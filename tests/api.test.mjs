@@ -2,14 +2,15 @@
 //   DATABASE_URL=postgres://... npm test
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, flagged, logoProblem } from '../netlify/lib/core.mjs';
+import { handle, flagged, logoProblem, photoProblem } from '../netlify/lib/core.mjs';
 import { connect } from './pgdb.mjs';
 
 let db, ipN = 0;
 // Stand-in for Supabase Storage.
 const files = new Map();
 const storage = {
-  async upload(path, bytes, type) { files.set(path, { bytes, type }); return 'https://files.test/logos/' + path; },
+  async upload(path, bytes, type, bucket = 'logos') { files.set(bucket === 'logos' ? path : bucket + ':' + path, { bytes, type }); return `https://files.test/${bucket}/${path}`; },
+  async remove(paths, bucket) { for (const p of paths) files.delete(bucket + ':' + p); },
   async removeOthers(folder, keep) { for (const k of [...files.keys()]) if (k.startsWith(folder + '/') && k !== keep) files.delete(k); },
 };
 const run = Date.now().toString(36);
@@ -151,6 +152,8 @@ test('the browser keys can read and call nothing', async () => {
     await db.client.query('reset role'); await db.client.query('set role ' + role);
     await assert.rejects(db.client.query('select * from public.teams'), /permission denied/);
     await assert.rejects(db.client.query('select * from public.notes'), /permission denied/);
+    await assert.rejects(db.client.query('select * from public.memories'), /permission denied/);
+    await assert.rejects(db.client.query("select public.gv_list_memories('x')"), /permission denied/);
     await assert.rejects(db.client.query("select public.gv_get_team('x')"), /permission denied/);
   }
   await db.client.query('reset role'); await db.client.query('set role service_role');
@@ -187,4 +190,75 @@ test('logo upload', async () => {
   assert.equal([...files.keys()].filter(k => k.startsWith(slugB + '/')).length, 1, 'old logo removed');
   assert.equal((await call('POST', `/${slugB}/api/logo`, { raw: new Uint8Array([1, 2]), type: 'image/png', pin: '2222' })).status, 400);
   assert.equal((await call('POST', `/${slugB}/api/logo`, { raw: PNG, type: 'text/html', pin: '2222' })).status, 400);
+});
+
+/* ---------- Good Vibes All Year Long ---------- */
+const JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+async function postPhoto(slug, fields, { ip } = {}) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  const res = await handle(new Request(`https://gv.test/${slug}/api/memories`, { method: 'POST', body: form }), { db, storage, ip: ip || 'ip' + (++ipN) });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+const memFiles = () => [...files.keys()].filter(k => k.startsWith('memories:'));
+
+test('photo checks', () => {
+  assert.equal(photoProblem('image/jpeg', JPG), null);
+  assert.match(photoProblem('image/svg+xml', JPG), /JPG, PNG or WebP/);
+  assert.match(photoProblem('image/jpeg', PNG), /isn’t a JPG/);
+});
+
+test('memories: notes and photos land on the table', async () => {
+  assert.deepEqual((await call('GET', `/${slugB}/api/memories`)).body, []);
+  const n = await call('POST', `/${slugB}/api/memories`, { body: { kind: 'note', title: '  Best   launch ', body: 'We shipped it\n\n\n\nand cake!', author: 'Sam' } });
+  assert.equal(n.status, 201);
+  assert.equal(n.body.title, 'Best launch'); assert.equal(n.body.body, 'We shipped it\n\nand cake!'); assert.equal(n.body.status, 'approved');
+  assert.equal((await call('POST', `/${slugB}/api/memories`, { body: { title: '', body: 'No title here' } })).status, 400);
+  assert.equal((await call('POST', `/${slugB}/api/memories`, { body: { title: 'Short', body: 'x' } })).status, 400);
+
+  const p = await postPhoto(slugB, { kind: 'photo', title: 'Holiday party', people: 'Ana and Lee', width: '1200', height: '900',
+    photo: new Blob([JPG], { type: 'image/jpeg' }), thumb: new Blob([JPG], { type: 'image/jpeg' }) });
+  assert.equal(p.status, 201);
+  assert.equal(p.body.kind, 'photo'); assert.equal(p.body.people, 'Ana and Lee'); assert.equal(p.body.width, 1200);
+  assert.match(p.body.photoUrl, new RegExp('^https://files.test/memories/' + slugB + '/.+\\.jpg$'));
+  assert.match(p.body.thumbUrl, /-thumb\.jpg$/);
+  assert.equal(memFiles().length, 2);
+
+  assert.equal((await postPhoto(slugB, { kind: 'photo', title: 'no file' })).status, 400);
+  assert.equal((await postPhoto(slugB, { kind: 'photo', photo: new Blob([PNG], { type: 'image/jpeg' }) })).status, 400, 'bytes must match the type');
+  assert.equal((await postPhoto('no-such-team-' + run, { kind: 'photo', photo: new Blob([JPG], { type: 'image/jpeg' }) })).status, 404);
+  assert.equal(memFiles().length, 2, 'refused photos are not stored');
+
+  const list = (await call('GET', `/${slugB}/api/memories`)).body;
+  assert.deepEqual(list.map(m => m.kind), ['note', 'photo'], 'oldest first');
+  assert.equal(list[0].flagged, undefined, 'visitors don’t see moderation details');
+  assert.deepEqual((await call('GET', `/${slugA}/api/memories`)).body, [], 'teams stay apart');
+});
+
+test('memories: approval policy and moderation', async () => {
+  assert.equal((await call('GET', `/${slugB}/api/memories/settings`)).status, 401);
+  assert.equal((await call('GET', `/${slugB}/api/memories/settings`, { pin: '0000' })).status, 401);
+  assert.equal((await call('GET', `/${slugB}/api/memories/settings`, { pin: '2222' })).body.eoyPolicy, 'auto');
+  assert.equal((await call('PUT', `/${slugB}/api/memories/settings`, { pin: '2222', body: { eoyPolicy: 'post' } })).status, 400);
+  assert.equal((await call('PUT', `/${slugB}/api/memories/settings`, { pin: '2222', body: { eoyPolicy: 'pre' } })).body.eoyPolicy, 'pre');
+
+  const held = await call('POST', `/${slugB}/api/memories`, { body: { title: 'Waiting', body: 'Needs a look first' } });
+  assert.equal(held.body.status, 'pending');
+  const flaggedOne = (await call('PUT', `/${slugB}/api/memories/settings`, { pin: '2222', body: { eoyPolicy: 'auto' } }),
+    await call('POST', `/${slugB}/api/memories`, { body: { title: 'Rude', body: 'you are an idiot' } }));
+  assert.equal(flaggedOne.body.status, 'pending', 'the filter still holds flagged ones');
+
+  assert.ok(!(await call('GET', `/${slugB}/api/memories`)).body.some(m => m.id === held.body.id), 'waiting ones are off the table');
+  const modList = (await call('GET', `/${slugB}/api/memories`, { pin: '2222' })).body;
+  assert.equal(modList.find(m => m.id === flaggedOne.body.id).flagged, true);
+
+  assert.equal((await call('PATCH', `/${slugB}/api/memories/${held.body.id}`, { pin: '1111', body: { status: 'approved' } })).status, 401);
+  assert.equal((await call('PATCH', `/${slugB}/api/memories/${held.body.id}`, { pin: '2222', body: { status: 'approved' } })).body.status, 'approved');
+  assert.ok((await call('GET', `/${slugB}/api/memories`)).body.some(m => m.id === held.body.id));
+
+  const photo = (await call('GET', `/${slugB}/api/memories`)).body.find(m => m.kind === 'photo');
+  assert.equal((await call('DELETE', `/${slugB}/api/memories/${photo.id}`, { pin: '2222' })).status, 204);
+  assert.equal(memFiles().length, 0, 'photo files removed with it');
+  assert.equal((await call('DELETE', `/${slugB}/api/memories/${photo.id}`, { pin: '2222' })).status, 404);
 });

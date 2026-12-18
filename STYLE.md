@@ -70,6 +70,10 @@ Full art definitions are in `BUDDIES` in team.html and wheel.html. Draw them wit
 - Mobile first-class: check 390px wide. Sheets go edge to edge (16px padding), two-column fields stack.
 - Respect `prefers-reduced-motion`: stop the sunburst, bobbing and sparkles.
 
+## Holiday edition (Good Vibes All Year Long)
+
+Same show, dressed for the holidays: the purple sunburst stays, plus falling snow (canvas), a string of colored lights across the top (`#FF3B4E #3FCB7A #FFC531 #3D8BFF #FF6BD0 #FF8A1F`, ink outlines), a wooden table with a red/green tartan cloth, a snow cap and holly. Photos are white polaroids with ink outlines; notes are lined paper (`#FFF8E7 #FFF1A8 #DDF5E5 #FFE1E8 #E2EEFF`) with a strip of tape. Captions and notes use **GVHand** (Caveat). ADD A PHOTO is a red `.cta`, ADD A NOTE a green one. Copy says "memory" for an entry and "the table" for where they live.
+
 ## Copy voice
 
 Warm, short, game-show cheerful, never snarky. Buttons shout in caps ("DISPENSE!", "SPIN!", "TAKE ME THERE!"). Errors say what happened and what to do, in a full sentence, with no codes. Say "good thought" or "vibe" for an entry, "the pile" for where they live, "moderator station" for admin.

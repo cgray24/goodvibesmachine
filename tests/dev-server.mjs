@@ -9,19 +9,21 @@ import { handle } from '../netlify/lib/core.mjs';
 import { connect } from './pgdb.mjs';
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const db = await connect();
 const PORT = Number(process.env.PORT) || 8888;
-// Logos are kept in memory and served from /__files/ (stands in for Supabase Storage).
+// Logos and photos are kept in memory and served from /__files/ (stands in for Supabase Storage).
 const files = new Map();
 const storage = {
-  async upload(path, bytes, type) { files.set(path, { bytes, type }); return `http://localhost:${PORT}/__files/${path}`; },
-  async removeOthers(folder, keep) { for (const k of [...files.keys()]) if (k.startsWith(folder + '/') && k !== keep) files.delete(k); },
+  async upload(path, bytes, type, bucket = 'logos') { files.set(bucket + '/' + path, { bytes, type }); return `http://localhost:${PORT}/__files/${bucket}/${path}`; },
+  async remove(paths, bucket = 'logos') { for (const p of paths) files.delete(bucket + '/' + p); },
+  async removeOthers(folder, keep) { for (const k of [...files.keys()]) if (k.startsWith('logos/' + folder + '/') && k !== 'logos/' + keep) files.delete(k); },
 };
 
 function route(path) {
   if (path === '/') return 'index.html';
   if (/^\/[^/]+\/wheel\/?$/.test(path)) return 'wheel.html';
+  if (/^\/[^/]+\/eoy\/?$/.test(path)) return 'eoy.html';
   if (/^\/[^/.]+\/?$/.test(path)) return 'team.html';
   return path.slice(1);
 }

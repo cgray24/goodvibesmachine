@@ -5,7 +5,8 @@
 [functions]
   node_bundler = "esbuild"
 
-# Team pages: /acme is the machine (write a thought), /acme/wheel is the wheel.
+# Team pages: /acme is the machine (write a thought), /acme/wheel is the wheel,
+# /acme/eoy is Good Vibes All Year Long (photos and notes from the year).
 # The API lives at /api/* and /:slug/api/* (see netlify/functions/api.mjs), which wins over these.
 [[redirects]]
   from = "/:slug/wheel"
@@ -15,6 +16,16 @@
 [[redirects]]
   from = "/:slug/wheel/"
   to = "/wheel.html"
+  status = 200
+
+[[redirects]]
+  from = "/:slug/eoy"
+  to = "/eoy.html"
+  status = 200
+
+[[redirects]]
+  from = "/:slug/eoy/"
+  to = "/eoy.html"
   status = 200
 
 [[redirects]]

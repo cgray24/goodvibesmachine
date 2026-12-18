@@ -5,6 +5,7 @@ Teams share good thoughts, carried by gumball buddies, and a game-show wheel pic
 - `/` landing page (create a team)
 - `/<team-slug>` the machine: write a good thought
 - `/<team-slug>/wheel` the wheel: spin to read one
+- `/<team-slug>/eoy` Good Vibes All Year Long: photos and notes from the year on a holiday table, with a play mode
 
 For contributors and AI agents: start with [AGENTS.md](AGENTS.md) and [STYLE.md](STYLE.md).
 
@@ -14,7 +15,7 @@ Hosted on **Netlify** (static pages + one function), data in **Supabase** (Postg
 
 | Path | What |
 | --- | --- |
-| `public/` | The pages. `team.html` is the machine, `wheel.html` the wheel. |
+| `public/` | The pages. `team.html` is the machine, `wheel.html` the wheel, `eoy.html` Good Vibes All Year Long. |
 | `netlify/functions/api.mjs` | The API, served at `/api/*` and `/<slug>/api/*`. |
 | `netlify/lib/core.mjs` | The API's routes and word filter (no Netlify or Supabase code, so it is easy to test). |
 | `supabase/migrations/` | Tables and the `gv_*` database functions. |
@@ -26,7 +27,7 @@ The browser never talks to Supabase. All tables have row level security on with 
 
 ### 1. Supabase
 1. Create a project at supabase.com.
-2. Open **SQL Editor**, paste the contents of `supabase/migrations/20261217000000_good_vibes.sql`, and run it. (Or with the Supabase CLI: `supabase link` then `supabase db push`.)
+2. Open **SQL Editor**, paste the contents of each file in `supabase/migrations/` (oldest first), and run it. (Or with the Supabase CLI: `supabase link` then `supabase db push`.)
 3. In **Project Settings > API**, copy the **Project URL** and the **secret** key (`sb_secret_...`; older projects call it the service_role key). The publishable/anon key isn't needed.
 
 ### 2. Netlify
@@ -47,6 +48,7 @@ Then open your site, press **CREATE YOUR TEAM**, and you're live.
   - change the team name and PIN, and upload a logo (or paste a link to one)
 - **No PIN reset yet.** If a team loses its PIN, reset it in Supabase's SQL editor:
   `update teams set pin_hash = extensions.crypt('NEWPIN', extensions.gen_salt('bf', 8)) where slug = 'the-team';`
+- **Good Vibes All Year Long** (`/<team>/eoy`): anyone can add a photo (optional title and who's in it) or a note (title, note, optional name). The gear (bottom right) opens its own moderator station with the same PIN: new memories go on the table right away (the word filter still holds flagged ones) or wait for approval. **PLAY** (top left) shows one memory at a time, full screen; **+ ADD** shows a QR code to the page. Photos are shrunk in the browser and stored in the public `memories` bucket (created on first upload).
 - **Moderator lockout:** 10 wrong PINs for a team within an hour lock its moderator station for an hour (everything else keeps working). To unlock early:
   `update teams set mod_locked_until = null, mod_fails = 0, mod_fail_since = null where slug = 'the-team';`
 - **Wheel on a TV or Korbyt screen:** `https://<your-site>/<team>/wheel?auto=15` spins by itself after 15 seconds idle.
@@ -63,6 +65,10 @@ Then open your site, press **CREATE YOUR TEAM**, and you're live.
 | `PATCH /<slug>/api/notes/:id` `{status}` | moderator | `approved`, `pending` or `rejected` |
 | `DELETE /<slug>/api/notes/:id` | moderator | |
 | `GET` / `PUT /<slug>/api/settings` `{policy?, pin?, locked?, logoUrl?, name?}` | moderator | |
+| `GET /<slug>/api/memories` | anyone | Approved photos and notes, oldest first. With the PIN: everything. |
+| `POST /<slug>/api/memories` | anyone | Note: JSON `{kind:'note', title, body, author?}`. Photo: multipart form `kind=photo`, `title?`, `people?`, `width?`, `height?`, `photo` and `thumb` files (JPG, PNG or WebP, 4 MB together). Up to 500 per team. |
+| `PATCH` / `DELETE /<slug>/api/memories/:id` | moderator | Status `approved`, `pending` or `rejected`; delete also removes the photo files. |
+| `GET` / `PUT /<slug>/api/memories/settings` `{eoyPolicy}` | moderator | `auto` (add right away, hold flagged) or `pre` (hold everything) |
 | `POST /<slug>/api/logo` (raw image body) | moderator | PNG, JPG, WebP or SVG up to 2 MB. Stored in the public `logos` bucket in Supabase Storage (created on first upload); a new upload replaces the old file. |
 
 Moderator calls send the PIN in the `x-mod-pin` header. Policies: `auto` publishes but holds what the filter flags, `pre` holds everything for review, `post` publishes everything. Rate limits: 12 posts a minute per address, 40 moderator calls a minute per address and team, 5 new teams a minute per address.

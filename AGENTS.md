@@ -51,6 +51,7 @@ netlify.toml             publish dir, function dir, /:slug and /:slug/wheel rewr
 - The function uses the **secret / service_role key** (`SUPABASE_SERVICE_ROLE_KEY`) and calls only `gv_*` functions, which are `security definer` and granted to `service_role` only.
 - Every moderator action re-checks the PIN **inside the database** (`gv_team_for_mod`). Pages send it in the `x-mod-pin` header and keep it in sessionStorage for that tab only.
 - Rate limits (table `rate_hits`): 12 posts/min per IP, 40 moderator calls/min per IP and team, 5 team creations/min per IP, 60 slug checks/min.
+- **Moderator lockout:** every PIN try goes through `gv_mod_attempt` first (in `core.mjs`, `modGate`). 10 wrong PINs for a team within an hour, from any address, lock that team's moderator station for an hour, even with the right PIN (403). Visitors, the pile and the wheel keep working. A tab whose kept PIN gets a 401/403 signs itself out. Unlock early with the SQL in README.
 - Logo uploads: PIN checked before the body is read; PNG/JPG/WebP/SVG ≤ 2 MB; magic bytes verified; SVGs with scripts, event handlers or embeds refused. Stored at `logos/<slug>/logo-<time>.<ext>` in a public bucket the function creates on first upload; older files for the team are deleted.
 - Errors from SQL use `gv:<status>:<message>`; `core.mjs` turns them into HTTP responses. Messages are shown to users, so write them as friendly sentences.
 
@@ -88,3 +89,4 @@ See the table in README.md. Pages call `API_BASE + '/api/...'` where `API_BASE =
 - 2026-12-17: Moderator station split into Thoughts / Settings tabs; Sound + gear moved bottom-left; team badge top center; add-thought panel trimmed so it doesn't scroll.
 - 2026-12-17: Gear moved to bottom-right on the machine (Sound stays bottom-left). Wheel got a + ADD button with a QR sheet to the team's pile.
 - 2026-12-17: Wheel stage background fills any screen size; the wheel itself stays a centered 9:16 canvas.
+- 2026-12-18: Moderator lockout after 10 wrong PINs (1 hour). PIN length stays 4 to 12 for now; more hardening (CSP, longer PINs) maybe after the trial.

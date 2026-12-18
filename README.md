@@ -49,6 +49,8 @@ Then open your site, press **CREATE YOUR TEAM**, and you're live.
 - **No PIN reset yet.** If a team loses its PIN, reset it in Supabase's SQL editor:
   `update teams set pin_hash = extensions.crypt('NEWPIN', extensions.gen_salt('bf', 8)) where slug = 'the-team';`
 - **Good Vibes All Year Long** (`/<team>/eoy`): anyone can add a photo (optional title and who's in it) or a note (title, note, optional name). The gear (bottom right) opens its own moderator station with the same PIN: new memories go on the table right away (the word filter still holds flagged ones) or wait for approval. **PLAY** (top left) shows one memory at a time, full screen; **+ ADD** shows a QR code to the page. Photos are shrunk in the browser and stored in the public `memories` bucket (created on first upload).
+- **Moderator lockout:** 10 wrong PINs for a team within an hour lock its moderator station for an hour (everything else keeps working). To unlock early:
+  `update teams set mod_locked_until = null, mod_fails = 0, mod_fail_since = null where slug = 'the-team';`
 - **Wheel on a TV or Korbyt screen:** `https://<your-site>/<team>/wheel?auto=15` spins by itself after 15 seconds idle.
 
 ## API

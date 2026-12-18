@@ -117,10 +117,23 @@ export async function handle(req, { db, storage, ip = '' }) {
     const pin = req.headers.get('x-mod-pin') || '';
     const noteId = sub.match(/^\/notes\/([\w.-]{1,80})$/)?.[1];
     const memId = sub === '/memories/settings' ? null : sub.match(/^\/memories\/([\w.-]{1,80})$/)?.[1];
+    // Every PIN try goes through here first: wrong PINs are counted per team, and 10 within an
+    // hour lock the moderator station for an hour (see gv_mod_attempt). null means the PIN is good.
+    const modGate = async () => {
+      if (!pin) return fail(401, 'That PIN didn’t match.');
+      const r = await db.rpc('gv_mod_attempt', { p_slug: slug, p_pin: pin });
+      if (r.ok) return null;
+      if (r.lockedMinutes) return fail(403, await db.rpc('gv_mod_lock_message', { p_minutes: r.lockedMinutes }));
+      const left = r.triesLeft;
+      return fail(401, left <= 3
+        ? `That PIN didn’t match. ${left} more ${left === 1 ? 'try' : 'tries'} and the moderator station locks for an hour.`
+        : 'That PIN didn’t match.');
+    };
 
     if (sub === '/team' && method === 'GET') return json(200, await db.rpc('gv_get_team', { p_slug: slug }));
     if (sub === '/notes' && method === 'GET') {
       if (pin && await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
+      if (pin) { const no = await modGate(); if (no) return no; }
       return json(200, await db.rpc('gv_list_notes', { p_slug: slug, p_pin: pin || null }), { 'access-control-allow-origin': '*' });
     }
     if (sub === '/notes' && method === 'POST') {
@@ -133,8 +146,7 @@ export async function handle(req, { db, storage, ip = '' }) {
     }
     if (sub === '/logo' && method === 'POST') {
       if (await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
-      if (!pin) return fail(401, 'That PIN didn’t match.');
-      await db.rpc('gv_get_settings', { p_slug: slug, p_pin: pin });            // checks the PIN before taking the file
+      const no = await modGate(); if (no) return no;                            // checks the PIN before taking the file
       if (!storage) return fail(500, 'Logo uploads aren’t set up on this server.');
       const type = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
       const declared = Number(req.headers.get('content-length') || 0);
@@ -151,6 +163,7 @@ export async function handle(req, { db, storage, ip = '' }) {
     /* ---------- Good Vibes All Year Long ---------- */
     if (sub === '/memories' && method === 'GET') {
       if (pin && await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
+      if (pin) { const no = await modGate(); if (no) return no; }
       return json(200, await db.rpc('gv_list_memories', { p_slug: slug, p_pin: pin || null }));
     }
     if (sub === '/memories' && method === 'POST') {
@@ -194,7 +207,7 @@ export async function handle(req, { db, storage, ip = '' }) {
     }
     if (sub === '/memories/settings' || memId) {
       if (await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
-      if (!pin) return fail(401, 'That PIN didn’t match.');
+      const no = await modGate(); if (no) return no;
       if (sub === '/memories/settings' && method === 'GET') return json(200, await db.rpc('gv_memory_settings', { p_slug: slug, p_pin: pin }));
       if (sub === '/memories/settings' && method === 'PUT') {
         const b = await readBody(req), patch = {};
@@ -215,7 +228,7 @@ export async function handle(req, { db, storage, ip = '' }) {
 
     if (sub === '/settings' || noteId) {
       if (await limited('mod:' + slug, 40)) return fail(429, 'Too many tries. Wait a minute.');
-      if (!pin) return fail(401, 'That PIN didn’t match.');
+      const no = await modGate(); if (no) return no;
     }
     if (sub === '/settings' && method === 'GET') return json(200, await db.rpc('gv_get_settings', { p_slug: slug, p_pin: pin }));
     if (sub === '/settings' && method === 'PUT') {

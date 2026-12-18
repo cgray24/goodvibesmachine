@@ -396,7 +396,7 @@ body.playing .app header, body.playing .dock { visibility: hidden; }
       <label class="drop" id="drop" for="photo-file">
         <span class="mini pol"><span class="ph" id="photo-prev"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></span><span class="cap"></span></span>
         <span><b id="drop-b">CHOOSE A PHOTO</b><span class="sub" id="drop-sub">Tap to pick one from your phone or computer, or drop it here.</span></span>
-        <input id="photo-file" type="file" accept="image/*">
+        <input id="photo-file" type="file" accept="image/*,.heic,.heif">
       </label>
     </div>
     <div class="f"><label for="photo-t">TITLE <small>(optional)</small></label><input class="input" id="photo-t" maxlength="80" autocomplete="off" placeholder="Summer picnic"></div>
@@ -480,6 +480,7 @@ body.playing .app header, body.playing .dock { visibility: hidden; }
 </div>
 
 <script src="/qrcode.js"></script>
+<script src="/gv-heic.js"></script>
 <script>
 'use strict';
 /* ================================================================== *
@@ -889,10 +890,18 @@ function openPhoto() {
 async function pickFile(file) {
   if (!file) return;
   $('photo-msg').textContent = '';
-  if (!/^image\//.test(file.type || 'image/')) { $('photo-msg').textContent = 'That isn’t a photo. Pick a JPG or PNG image.'; return; }
+  const heic = window.gvHeic ? await gvHeic.isHeic(file) : false;
+  if (!heic && !/^image\//.test(file.type || 'image/')) { $('photo-msg').textContent = 'That isn’t a photo. Pick a JPG or PNG image.'; return; }
   $('drop-b').textContent = 'GETTING IT READY…';
   try {
-    const { img, url } = await loadImage(file);
+    let loaded;
+    try { loaded = await loadImage(file); }
+    catch (e) {                       // HEIC from an iPhone or Mac: Safari opens it, other browsers need it converted
+      if (!heic) throw e;
+      $('drop-b').textContent = 'CONVERTING YOUR PHOTO…';
+      loaded = await loadImage(await gvHeic.toJpeg(file, { max: 2400, quality: .9 }));
+    }
+    const { img, url } = loaded;
     const [photo, thumb] = await Promise.all([shrink(img, 1800, .86), shrink(img, 480, .8)]);
     if (picked) URL.revokeObjectURL(picked.url);
     picked = { photo, thumb, width: img.naturalWidth, height: img.naturalHeight, url };

@@ -156,6 +156,7 @@ footer { margin-top: 40px; text-align: center; font: 700 13px GVUI, sans-serif; 
 .share .pill { padding: 7px 14px 6px; font-size: 12px; box-shadow: 0 4px 0 var(--ink); }
 @media (max-width: 520px) { .sheet { padding: 20px 16px 22px; border-radius: 24px; } .two { grid-template-columns: 1fr; } }
 </style>
+<script src="/gv-heic.js"></script>
 </head>
 <body>
 <div class="rays" aria-hidden="true"></div>
@@ -215,7 +216,7 @@ footer { margin-top: 40px; text-align: center; font: 700 13px GVUI, sans-serif; 
 
     <div class="f"><span class="lbl" id="logo-lbl">LOGO <small>(optional: PNG, JPG, WebP or SVG up to 2 MB)</small></span>
       <div class="logo-row">
-        <label class="pill upload"><input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-describedby="logo-lbl">UPLOAD IMAGE</label>
+        <label class="pill upload"><input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/heic,image/heif,.heic,.heif" aria-describedby="logo-lbl">UPLOAD IMAGE</label>
         <span class="or">OR</span>
         <input class="input" id="logo" type="url" maxlength="500" inputmode="url" placeholder="paste a link" aria-labelledby="logo-lbl">
         <span class="logo-prev" id="logo-prev" aria-hidden="true">?</span></div>
@@ -357,8 +358,12 @@ function showLogo(el, url, fallback) {
 }
 let logoTimer = 0, logoFile = null;
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'];
-$('logo-file').addEventListener('change', () => {
-  const f = $('logo-file').files[0]; logoFile = null; if (!f) return;
+$('logo-file').addEventListener('change', async () => {
+  let f = $('logo-file').files[0]; logoFile = null; if (!f) return;
+  if (window.gvHeic && await gvHeic.isHeic(f)) {        // iPhone / Mac photo: turn it into a JPG first
+    setHint($('logo-hint'), 'Converting your photo…');
+    try { f = await gvHeic.toJpeg(f, { max: 1024, quality: .9 }); } catch (err) { $('logo-file').value = ''; $('logo-prev').textContent = '!'; return setHint($('logo-hint'), err.message, 'bad'); }
+  }
   if (!LOGO_TYPES.includes(f.type)) { $('logo-file').value = ''; $('logo-prev').textContent = '!'; return setHint($('logo-hint'), 'Pick a PNG, JPG, WebP or SVG image.', 'bad'); }
   if (f.size > 2 * 1024 * 1024) { $('logo-file').value = ''; $('logo-prev').textContent = '!'; return setHint($('logo-hint'), 'That image is over 2 MB. Try a smaller one.', 'bad'); }
   logoFile = f; $('logo').value = '';

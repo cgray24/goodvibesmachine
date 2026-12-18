@@ -266,6 +266,7 @@ body.riding .team-badge { display: none; }
 @media (max-width: 520px) { .team-badge { top: calc(8px + env(safe-area-inset-top)); max-width: calc(100vw - 150px); } .team-badge .logo { width: 38px; height: 38px; } .team-badge b { font-size: 18px; } }
 </style>
 <script src="/gv-team.js"></script>
+<script src="/gv-heic.js"></script>
 </head>
 <body>
 <canvas id="c" role="img" aria-label="A giant glass bin full of gumball buddies. Each buddy carries someone's good thought. Sweep through them to stir them up; tap one to read it."></canvas>
@@ -343,7 +344,7 @@ body.riding .team-badge { display: none; }
         </div>
         <div class="set-row">
           <label class="set-lbl" for="team-logo">LOGO</label>
-          <div class="set-ctl"><input id="team-logo" type="url" maxlength="500" placeholder="paste a link (blank for none)"><button class="pill" id="save-logo" type="button">SAVE</button><label class="pill upload">UPLOAD<input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label></div>
+          <div class="set-ctl"><input id="team-logo" type="url" maxlength="500" placeholder="paste a link (blank for none)"><button class="pill" id="save-logo" type="button">SAVE</button><label class="pill upload">UPLOAD<input id="logo-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/heic,image/heif,.heic,.heif"></label></div>
           <p class="help">Upload a PNG, JPG, WebP or SVG up to 2 MB, or paste a link to one.</p>
         </div>
         <div class="set-row">
@@ -2038,7 +2039,11 @@ $('save-name').addEventListener('click', async () => {
   if (await saveTeam({ name: v }, 'Team name saved.')) updateBadge();
 });
 $('logo-file').addEventListener('change', async () => {
-  const f = $('logo-file').files[0]; $('logo-file').value = ''; if (!f) return;
+  let f = $('logo-file').files[0]; $('logo-file').value = ''; if (!f) return;
+  if (window.gvHeic && await gvHeic.isHeic(f)) {        // iPhone / Mac photo: turn it into a JPG first
+    showToast('Converting your photo…');
+    try { f = await gvHeic.toJpeg(f, { max: 1024, quality: .9 }); } catch (err) { showToast(err.message); return; }
+  }
   if (!['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'].includes(f.type)) { showToast('Pick a PNG, JPG, WebP or SVG image.'); return; }
   if (f.size > 2 * 1024 * 1024) { showToast('That image is over 2 MB. Try a smaller one.'); return; }
   showToast('Uploading logo…');

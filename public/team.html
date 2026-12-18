@@ -1631,7 +1631,7 @@ function drawTrackScene(rt, sc, t) {
       items.push({ z: pts[0].z + .02, draw() { const lw = clamp(FOCAL * cam.U * .14 / pts[0].z, 2, 40); poly(pts, null, s % 4 ? '#FF3B6E' : GOLD, lw); } });
     }
     const ex = [edge(S_EXIT, TW + .45, -.05), edge(S_EXIT, -TW - .45, -.05), edge(S_EXIT, -TW - .45, 2.3), edge(S_EXIT, TW + .45, 2.3)].map(q => proj(cam, ...q));
-    if (ex[0].z > .1) items.push({ z: ex[0].z + .05, draw() { poly(ex, '#FFF7DA'); drawExitSign(ex); } });
+    if (ex[0].z > .1) items.push({ z: ex[0].z + .05, draw() { poly(ex, '#FFF7DA'); drawExitSign(cam, S_EXIT); } });
   }
   items.sort((a, b) => b.z - a.z).forEach(it => it.draw());
 }
@@ -1661,16 +1661,17 @@ function drawPortal(cam, s) {
   g.fillStyle = GOLD; g.fill('evenodd'); g.strokeStyle = INK; g.lineWidth = lw; g.stroke();
   poly(i, '#12052a', INK, lw);
 }
-// "THE PILE" sits on the bright exit door at the end of the tunnel, where the ride really comes out
-function drawExitSign(ex) {
-  const cx = (ex[0].x + ex[1].x + ex[2].x + ex[3].x) / 4, cy = (ex[0].y + ex[1].y + ex[2].y + ex[3].y) / 4;
-  const w = Math.hypot(ex[1].x - ex[0].x, ex[1].y - ex[0].y), h = Math.hypot(ex[3].x - ex[0].x, ex[3].y - ex[0].y);
-  g.save(); g.beginPath(); ex.forEach((p, k) => k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); g.clip();
-  g.translate(cx, cy); g.rotate(Math.atan2(ex[1].y - ex[0].y, ex[1].x - ex[0].x));
-  g.font = `900 100px ${F_DISP}`; const fs = Math.min(100 * w * .78 / g.measureText('THE PILE ▸').width, h * .3);
+// "THE PILE" is a sign over the top of the bright exit door at the end of the tunnel
+function drawExitSign(cam, s) {
+  const q = [edge(s, TW + .55, 2.3), edge(s, -TW - .55, 2.3), edge(s, -TW - .55, 3.05), edge(s, TW + .55, 3.05)].map(p => proj(cam, ...p));
+  poly(q, GOLD, INK, clamp(FOCAL * cam.U * .03 / q[0].z, 1.5, 10));
+  const w = Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y), h = Math.hypot(q[3].x - q[0].x, q[3].y - q[0].y);
+  g.save(); g.translate((q[0].x + q[1].x + q[2].x + q[3].x) / 4, (q[0].y + q[1].y + q[2].y + q[3].y) / 4);
+  g.rotate(Math.atan2(q[1].y - q[0].y, q[1].x - q[0].x));
+  g.font = `900 100px ${F_DISP}`; const fs = Math.min(100 * w * .8 / g.measureText('THE PILE ▸').width, h * .7);
   if (fs >= 6) {
     g.font = `900 ${fs}px ${F_DISP}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    g.lineWidth = fs * .2; g.strokeStyle = INK; g.strokeText('THE PILE ▸', 0, 0); g.fillStyle = '#FF3B6E'; g.fillText('THE PILE ▸', 0, 0);
+    g.lineWidth = fs * .2; g.strokeStyle = INK; g.strokeText('THE PILE ▸', 0, fs * .05); g.fillStyle = '#FF3B6E'; g.fillText('THE PILE ▸', 0, fs * .05);
     g.textBaseline = 'alphabetic';
   }
   g.restore();
